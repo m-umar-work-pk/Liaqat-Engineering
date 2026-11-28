@@ -1,5 +1,4 @@
-import React from 'react';
-import { Layout, Typography, Row, Col, Card, Timeline, Divider, theme, Space } from 'antd';
+import { Layout, Typography, Row, Col, Card, Timeline, theme } from 'antd';
 import { GoldOutlined, AimOutlined, SafetyOutlined, RocketOutlined } from '@ant-design/icons';
 
 const { Content } = Layout;

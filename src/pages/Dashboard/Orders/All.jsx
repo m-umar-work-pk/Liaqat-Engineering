@@ -356,37 +356,35 @@
 
 // export default AllOrders;
 
-import React, { useState, useEffect } from 'react';
-import { Typography, Row, Col, Card, Table, Tag, Space, Button, Input, Select, InputNumber, DatePicker, Form, Popconfirm, message, Modal } from 'antd';
-import { ShoppingCartOutlined, SearchOutlined, EditOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import { Typography, Row, Col, Table, Tag, Space, Button, Input, Select, InputNumber, Form, Popconfirm, message, Modal } from 'antd';
+import { EditOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/Auth';
 import { softDeleteFromLocalStorage } from '@/services/recyclebin';
 import dayjs from 'dayjs';
 
-const { Title, Paragraph, Text } = Typography;
+const { Title, Text } = Typography;
+
+// Load orders once from localStorage (lazy initializer instead of setState-in-effect)
+const readStoredOrders = () => {
+    try {
+        const stored = localStorage.getItem('workshop_orders');
+        return stored ? JSON.parse(stored) : [];
+    } catch {
+        return [];
+    }
+};
 
 const AllOrders = () => {
     const navigate = useNavigate();
     const [form] = Form.useForm();
     const { user, userData } = useAuth();
-    
+
     // State for data and role-based access
-    const [orders, setOrders] = useState([]);
-    const [systemUsers, setSystemUsers] = useState([]);
-    const [searchText, setSearchText] = useState('');
-    const [statusFilter, setStatusFilter] = useState('All');
+    const [orders, setOrders] = useState(readStoredOrders);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editingOrder, setEditingOrder] = useState(null);
-
-    useEffect(() => {
-        // Retrieve data
-        const storedOrders = localStorage.getItem('workshop_orders');
-        const storedUsers = localStorage.getItem('workshop_users');
-        
-        if (storedOrders) try { setOrders(JSON.parse(storedOrders)); } catch (e) { setOrders([]); }
-        if (storedUsers) try { setSystemUsers(JSON.parse(storedUsers)); } catch (e) { setSystemUsers([]); }
-    }, []);
 
     // Role check helper (from Firebase Auth context)
     const isAdmin = userData?.role === 'Admin';

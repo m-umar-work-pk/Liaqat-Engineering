@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Card,
   Row,
@@ -7,7 +7,6 @@ import {
   Typography,
   Table,
   Tag,
-  List,
   Avatar,
   Spin,
 } from "antd";

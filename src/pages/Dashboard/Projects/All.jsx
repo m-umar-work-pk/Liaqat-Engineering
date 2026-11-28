@@ -248,7 +248,7 @@
 // };
 
 // export default AllProjects;
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { 
   Table, Button, Space, Popconfirm, Typography, message, Modal, Form, Input, Select, DatePicker, Row, Col 
 } from "antd";
@@ -324,7 +324,7 @@ const AllProjects = () => {
       });
       message.success("Project updated successfully");
       setIsModalVisible(false);
-    } catch (err) {
+    } catch {
       message.error("Access Denied: Unable to update.");
     }
   };

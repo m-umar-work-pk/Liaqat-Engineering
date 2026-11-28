@@ -100,7 +100,7 @@
 
 // export default Dashboard;
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Layout, Menu, Typography, Avatar, Dropdown, Space, Spin } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/Auth";

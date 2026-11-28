@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Typography, Row, Col, Input, Button, message, Modal, Tag, Avatar, Grid, Badge, Dropdown, Spin } from 'antd';
 import { SendOutlined, MessageOutlined, PlusOutlined, UserOutlined, ArrowLeftOutlined, DeleteOutlined, EllipsisOutlined, CheckOutlined, CheckCircleOutlined, StopOutlined, SearchOutlined, PaperClipOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, VideoCameraOutlined, PictureOutlined, TeamOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import { collection, onSnapshot, doc, addDoc, updateDoc, arrayUnion, query, where, getDocs, deleteDoc, getDoc } from 'firebase/firestore';
@@ -19,7 +19,7 @@ const VoiceWaveform = ({ isPlaying, isMine, onClick, duration }) => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 1.5, height: 32, flex: 1 }}>
                 {Array.from({ length: bars }).map((_, i) => {
                     const baseHeight = Math.sin(i * 0.5) * 8 + 10;
-                    const animHeight = isPlaying ? Math.sin(Date.now() * 0.01 + i * 0.8) * 10 + 14 : baseHeight;
+                    const animHeight = isPlaying ? Math.sin(i * 0.8) * 10 + 14 : baseHeight;
                     return (
                         <div key={i} style={{
                             width: 3,
@@ -80,7 +80,7 @@ const ChatPage = () => {
     const [sending, setSending] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [showMobileList, setShowMobileList] = useState(true);
-    const [otherUserData, setOtherUserData] = useState(null);
+    const [fetchedOtherUser, setFetchedOtherUser] = useState(null);
     const [customers, setCustomers] = useState([]);
     const [customerModalOpen, setCustomerModalOpen] = useState(false);
     const [customerSearch, setCustomerSearch] = useState('');
@@ -95,7 +95,7 @@ const ChatPage = () => {
     const [playingAudio, setPlayingAudio] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
     const [notifications, setNotifications] = useState([]);
-    const [lastMsgCount, setLastMsgCount] = useState({});
+    const lastMsgCountRef = useRef({});
     const chatEndRef = useRef(null);
     const fileInputRef = useRef(null);
     const videoInputRef = useRef(null);
@@ -104,81 +104,17 @@ const ChatPage = () => {
     const audioRef = useRef(null);
     const isAdmin = adminRoles.includes(currentUser?.role);
 
-    useEffect(() => {
-        const timer = setTimeout(() => setLoading(false), 1000);
-        const q = isAdmin
-            ? collection(firestore, 'conversations')
-            : query(collection(firestore, 'conversations'), where('participants', 'array-contains', user?.uid || ''));
-        const unsub = onSnapshot(q, (snap) => {
-            const list = snap.docs.map(d => ({ key: d.id, ...d.data() }))
-                .sort((a, b) => ((b.lastMessageAt || b.createdAt || '') > (a.lastMessageAt || a.createdAt || '') ? 1 : -1));
-            setConversations(list);
-            clearTimeout(timer);
-            setLoading(false);
-        });
-        return () => { unsub(); clearTimeout(timer); };
-    }, []);
+    // Derived: conversation partner of the currently open chat. Stale fetches
+    // are ignored by comparing uids, so no setState is needed to clear them.
+    const otherUid = selectedConv?.participants?.find(uid => uid !== user?.uid);
+    const otherUserData = fetchedOtherUser?.uid === otherUid ? fetchedOtherUser : null;
 
-    useEffect(() => {
-        if (chatEndRef.current) {
-            chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
-        }
-    }, [selectedConv?.messages]);
+    // Tracks the conversation currently rendered so the Firestore subscription
+    // below can refresh it without a setState-in-effect.
+    const selectedConvRef = useRef(null);
+    useEffect(() => { selectedConvRef.current = selectedConv; }, [selectedConv]);
 
-    useEffect(() => {
-        if (!selectedConv) { setOtherUserData(null); return; }
-        const otherUid = selectedConv.participants?.find(uid => uid !== user?.uid);
-        if (!otherUid) return;
-        const fetchUser = async () => {
-            try {
-                const snap = await getDoc(doc(firestore, 'users', otherUid));
-                if (snap.exists()) setOtherUserData({ uid: otherUid, ...snap.data() });
-            } catch {}
-        };
-        fetchUser();
-    }, [selectedConv?.key]);
-
-    useEffect(() => {
-        if (!isAdmin) return;
-        const fetchCustomers = async () => {
-            try {
-                const snap = await getDocs(query(collection(firestore, 'users'), where('role', '==', 'Customer')));
-                const list = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
-                setCustomers(list);
-            } catch {}
-        };
-        fetchCustomers();
-    }, []);
-
-    useEffect(() => {
-        if (!user?.uid || conversations.length === 0) return;
-        conversations.forEach(conv => {
-            const msgs = conv.messages || [];
-            const lastMsg = msgs[msgs.length - 1];
-            if (!lastMsg || lastMsg.sender === user?.uid) return;
-            const prevCount = lastMsgCount[conv.key] || 0;
-            if (prevCount > 0 && msgs.length > prevCount) {
-                const other = getOtherParticipant(conv);
-                const notif = {
-                    id: Date.now() + Math.random(),
-                    senderName: conv.isGroup ? conv.groupName : (lastMsg.senderName || other?.name || 'Unknown'),
-                    senderAvatar: lastMsg.senderAvatar || other?.avatarUrl || null,
-                    message: lastMsg.message?.slice(0, 60) || '[Media]',
-                    convKey: conv.key,
-                };
-                setNotifications(prev => [...prev.slice(-4), notif]);
-                setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== notif.id)), 5000);
-                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch {}
-            }
-        });
-        setLastMsgCount(prev => {
-            const next = {};
-            conversations.forEach(c => { next[c.key] = (c.messages || []).length; });
-            return next;
-        });
-    }, [conversations]);
-
-    const markAsRead = async (conv) => {
+    const markAsRead = useCallback(async (conv) => {
         if (!conv || !user?.uid) return;
         const msgs = conv.messages || [];
         let changed = false;
@@ -193,23 +129,140 @@ const ChatPage = () => {
             return m;
         });
         if (changed) {
-            try { await updateDoc(doc(firestore, 'conversations', conv.key), { messages: updated }); } catch {}
+            try { await updateDoc(doc(firestore, 'conversations', conv.key), { messages: updated }); } catch { /* already synced */ }
         }
-    };
+    }, [user]);
+
+    const getOtherParticipant = useCallback((conv) => {
+        if (!conv) return null;
+        const convOtherUid = conv.participants?.find(uid => uid !== user?.uid);
+        if (conv.participantData && convOtherUid) {
+            const data = conv.participantData[convOtherUid] || conv.participantData;
+            if (data?.name) {
+                const live = otherUserData?.uid === convOtherUid ? otherUserData : null;
+                return {
+                    name: data.name,
+                    role: data.role || '',
+                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
+                };
+            }
+        }
+        if (Array.isArray(conv.participantData)) {
+            const found = conv.participantData.find(p => p.uid === convOtherUid);
+            if (found) {
+                const live = otherUserData?.uid === convOtherUid ? otherUserData : null;
+                return {
+                    name: found.name,
+                    role: found.role || '',
+                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
+                };
+            }
+        }
+        if (otherUserData?.uid === convOtherUid && otherUserData?.name) {
+            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
+        }
+        if (conv.messages?.length > 0) {
+            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
+            if (otherMsg?.senderName) {
+                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
+            }
+        }
+        return null;
+    }, [user, otherUserData]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setLoading(false), 1000);
+        const q = isAdmin
+            ? collection(firestore, 'conversations')
+            : query(collection(firestore, 'conversations'), where('participants', 'array-contains', user?.uid || ''));
+        const unsub = onSnapshot(q, (snap) => {
+            const list = snap.docs.map(d => ({ key: d.id, ...d.data() }))
+                .sort((a, b) => ((b.lastMessageAt || b.createdAt || '') > (a.lastMessageAt || a.createdAt || '') ? 1 : -1));
+            setConversations(list);
+
+            // Refresh the open conversation straight from the live snapshot
+            // instead of syncing it inside an effect.
+            const prevSel = selectedConvRef.current;
+            if (prevSel) {
+                const fresh = list.find(c => c.key === prevSel.key);
+                if (fresh && fresh !== prevSel) {
+                    setSelectedConv(fresh);
+                    markAsRead(fresh);
+                }
+            }
+
+            clearTimeout(timer);
+            setLoading(false);
+        });
+        return () => { unsub(); clearTimeout(timer); };
+    }, [isAdmin, user?.uid, markAsRead]);
+
+    useEffect(() => {
+        if (chatEndRef.current) {
+            chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [selectedConv?.messages]);
+
+    useEffect(() => {
+        if (!otherUid) return;
+        let cancelled = false;
+        const fetchUser = async () => {
+            try {
+                const snap = await getDoc(doc(firestore, 'users', otherUid));
+                if (!cancelled && snap.exists()) setFetchedOtherUser({ uid: otherUid, ...snap.data() });
+            } catch {
+                // profile unavailable — the header falls back to the stored name
+            }
+        };
+        fetchUser();
+        return () => { cancelled = true; };
+    }, [otherUid]);
+
+    useEffect(() => {
+        if (!isAdmin) return;
+        let cancelled = false;
+        const fetchCustomers = async () => {
+            try {
+                const snap = await getDocs(query(collection(firestore, 'users'), where('role', '==', 'Customer')));
+                const list = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+                if (!cancelled) setCustomers(list);
+            } catch {
+                // directory unavailable — the customer picker will simply be empty
+            }
+        };
+        fetchCustomers();
+        return () => { cancelled = true; };
+    }, [isAdmin]);
+
+    useEffect(() => {
+        if (!user?.uid || conversations.length === 0) return;
+        conversations.forEach(conv => {
+            const msgs = conv.messages || [];
+            const lastMsg = msgs[msgs.length - 1];
+            if (!lastMsg || lastMsg.sender === user?.uid) return;
+            const prevCount = lastMsgCountRef.current[conv.key] || 0;
+            if (prevCount > 0 && msgs.length > prevCount) {
+                const other = getOtherParticipant(conv);
+                const notif = {
+                    id: Date.now() + Math.random(),
+                    senderName: conv.isGroup ? conv.groupName : (lastMsg.senderName || other?.name || 'Unknown'),
+                    senderAvatar: lastMsg.senderAvatar || other?.avatarUrl || null,
+                    message: lastMsg.message?.slice(0, 60) || '[Media]',
+                    convKey: conv.key,
+                };
+                setNotifications(prev => [...prev.slice(-4), notif]);
+                setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== notif.id)), 5000);
+                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch { /* audio playback unsupported */ }
+            }
+        });
+        const nextCounts = {};
+        conversations.forEach(c => { nextCounts[c.key] = (c.messages || []).length; });
+        lastMsgCountRef.current = nextCounts;
+    }, [conversations, user?.uid, getOtherParticipant]);
 
     useEffect(() => {
         if (selectedConv) markAsRead(selectedConv);
-    }, [selectedConv?.key, selectedConv?.messages?.length]);
-
-    useEffect(() => {
-        if (selectedConv && conversations.length > 0) {
-            const fresh = conversations.find(c => c.key === selectedConv.key);
-            if (fresh) {
-                setSelectedConv(fresh);
-                markAsRead(fresh);
-            }
-        }
-    }, [conversations]);
+    }, [markAsRead, selectedConv]);
 
     const sendMessage = async () => {
         if (!chatInput.trim() || !selectedConv) return;
@@ -573,43 +626,6 @@ const ChatPage = () => {
         } catch {
             message.error('Failed to update block status');
         }
-    };
-
-    const getOtherParticipant = (conv) => {
-        if (!conv) return null;
-        const otherUid = conv.participants?.find(uid => uid !== user?.uid);
-        if (conv.participantData && otherUid) {
-            const data = conv.participantData[otherUid] || conv.participantData;
-            if (data?.name) {
-                const live = otherUserData?.uid === otherUid ? otherUserData : null;
-                return {
-                    name: data.name,
-                    role: data.role || '',
-                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
-                };
-            }
-        }
-        if (Array.isArray(conv.participantData)) {
-            const found = conv.participantData.find(p => p.uid === otherUid);
-            if (found) {
-                const live = otherUserData?.uid === otherUid ? otherUserData : null;
-                return {
-                    name: found.name,
-                    role: found.role || '',
-                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
-                };
-            }
-        }
-        if (otherUserData?.uid === otherUid && otherUserData?.name) {
-            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
-        }
-        if (conv.messages?.length > 0) {
-            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
-            if (otherMsg?.senderName) {
-                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
-            }
-        }
-        return null;
     };
 
     const getInitials = (name) => {

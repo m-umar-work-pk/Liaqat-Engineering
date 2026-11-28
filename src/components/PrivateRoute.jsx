@@ -1,27 +1,16 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/Auth";
 import { Spin, Result } from "antd";
-import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
-import { firestore } from "@/config/firebase";
 
 const PrivateRoute = ({ children, allowedRoles = [] }) => {
   const { user, userData, loading } = useAuth();
   const location = useLocation();
 
-  const [role, setRole] = useState(null);
-  const [roleLoading, setRoleLoading] = useState(true);
-
-  useEffect(() => {
-    console.log(userData)
-    if (userData?.role) {
-      setRole(userData.role)
-    }
-    setRoleLoading(false);
-  }, [userData]);
+  // Role comes straight from the auth context — no extra state/effect needed.
+  const role = userData?.role || null;
 
   // Loading Firebase Auth
-  if (loading || roleLoading) {
+  if (loading) {
     return (
       <div
         style={{

@@ -1,22 +1,24 @@
-import { useState, useEffect } from 'react';
-import { Form, Input, InputNumber, Select, DatePicker, Button, Card, message, Row, Col, Typography } from 'antd';
+import { useEffect } from 'react';
+import { Form, Input, InputNumber, DatePicker, Button, Card, message, Row, Col, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
+import { useAuth } from '@/context/Auth';
 
 const { Title } = Typography;
 
 const AddOrder = () => {
     const navigate = useNavigate();
     const [form] = Form.useForm();
+    const { userData, loading } = useAuth();
 
     useEffect(() => {
         // SECURITY CHECK: Redirect if not Admin
-        const user = JSON.parse(localStorage.getItem('current_user') || '{}');
-        if (user.role !== 'Admin') {
+        if (loading) return;
+        if (userData?.role !== 'Admin') {
             message.error("Unauthorized access. Redirecting...");
-            navigate('/dashboard');
+            navigate('/dashboard/orders/all');
         }
-    }, [navigate]);
+    }, [navigate, loading, userData]);
 
     const onFinish = (values) => {
         const existingOrders = JSON.parse(localStorage.getItem('workshop_orders') || '[]');

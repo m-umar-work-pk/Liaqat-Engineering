@@ -367,8 +367,8 @@
 // };
 
 // export default AllUsers;
-import React, { useEffect, useState } from 'react';
-import { Layout, Table, Card, Avatar, Typography, message, Space } from 'antd';
+import { useEffect, useState } from 'react';
+import { Layout, Table, Card, Avatar, Typography, message } from 'antd';
 import { collection, getDocs } from "firebase/firestore";
 import { firestore } from "@/config/firebase";
 
@@ -388,7 +388,7 @@ const AllUsers = () => {
           ...doc.data()
         }));
         setUsers(usersList);
-      } catch (error) {
+      } catch {
         message.error("Failed to fetch users");
       } finally {
         setLoading(false);

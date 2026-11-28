@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Layout, Typography, Card, Form, Input, Select, InputNumber, Button, DatePicker, Row, Col, message, Upload } from 'antd';
-import { SaveOutlined, UploadOutlined, LoadingOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import { Layout, Card, Form, Input, Select, InputNumber, Button, DatePicker, Row, Col, message, Upload } from 'antd';
+import { SaveOutlined, UploadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
@@ -8,13 +8,12 @@ import { auth, firestore } from "@/config/firebase"; // Ensure your firebase con
 import { supabase } from "@/config/supabase"; // Ensure your supabase config is set up
 
 const { Content } = Layout;
-const { Title } = Typography;
 
 const AddUser = () => {
 
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
-    const [uploading, setUploading] = useState(false);
+    const [, setUploading] = useState(false);
     const [avatarUrl, setAvatarUrl] = useState(null);
 
     const navigate = useNavigate();

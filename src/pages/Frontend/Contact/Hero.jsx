@@ -1,5 +1,4 @@
-import React from 'react';
-import { Layout, Typography, Row, Col, Space, Card, Form, Input, Button, theme } from 'antd';
+import { Layout, Typography, Row, Col, Space, Card, Form, Input, Button } from 'antd';
 import { PhoneOutlined, EnvironmentOutlined, MailOutlined, ClockCircleOutlined, SendOutlined } from '@ant-design/icons';
 
 const { Content } = Layout;
@@ -16,7 +15,6 @@ const CONTACT_INFO = [
 ];
 
 const Hero = () => {
-    const { token } = theme.useToken();
     const [form] = Form.useForm();
 
     const onFinish = (values) => {

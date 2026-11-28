@@ -1,12 +1,16 @@
-import React from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
+import { useAuth } from '@/context/Auth';
 import All from './All';
 import Add from './Add';
 
-// Simple helper component to protect routes
+// Simple helper component to protect routes (Admin only)
 const AdminRoute = ({ children }) => {
-    const user = JSON.parse(localStorage.getItem('current_user') || '{}');
-    return user.role === 'Admin' ? children : <Navigate to="/dashboard/orders/all" replace />;
+    const { userData, loading } = useAuth();
+
+    // Wait for Firebase Auth to resolve before deciding
+    if (loading) return null;
+
+    return userData?.role === 'Admin' ? children : <Navigate to="/dashboard/orders/all" replace />;
 };
 
 const Orders = () => {

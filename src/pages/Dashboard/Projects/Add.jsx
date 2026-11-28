@@ -437,9 +437,9 @@
 // };
 
 // export default AddProject;
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Form, Input, Button, Select, DatePicker, Row, Col, Card, Divider,
+  Form, Input, Button, Select, DatePicker, Row, Col, Card,
   Typography, Tag, message,
 } from "antd";
 import dayjs from "dayjs";
@@ -471,7 +471,7 @@ const AddProject = () => {
         ]);
         setCustomers(custSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setWorkers(userSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((u) => u.role === "Worker"));
-      } catch (err) {
+      } catch {
         message.error("Failed to load data");
       } finally {
         setLoading(false);
@@ -529,7 +529,7 @@ const AddProject = () => {
       form.resetFields();
       setAssignedWorkers([]);
       setCost(0); setExpense(0); setProfit(0);
-    } catch (err) {
+    } catch {
       message.error("Error creating project");
     } finally {
       setLoading(false);

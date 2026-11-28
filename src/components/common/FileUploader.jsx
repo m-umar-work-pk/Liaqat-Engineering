@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Upload, message, Button } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { supabase } from '@/config/supabase'; // Ensure this points to your Supabase client
@@ -20,7 +20,7 @@ const FileUploader = ({ onUploadSuccess, bucketName = 'avatars' }) => {
     const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
 
     try {
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from(bucketName)
         .upload(fileName, file);
 

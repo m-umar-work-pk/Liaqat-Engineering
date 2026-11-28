@@ -1,31 +1,37 @@
-import { useState, useEffect } from 'react';
-import { Layout, Typography, Row, Col, Card, Table, Tag, Space, Button, DatePicker, TimePicker, Form, Popconfirm, Select, message, Modal, Radio, Divider } from 'antd';
-import { FileTextOutlined, BarChartOutlined, SyncOutlined, LoginOutlined, LogoutOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import { Layout, Typography, Card, Table, Tag, Button, message, Radio } from 'antd';
+import { FileTextOutlined, BarChartOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
 const { Content } = Layout;
-const { Title, Paragraph, Text } = Typography;
+const { Title, Text } = Typography;
+
+// Read once from localStorage (avoids a setState-in-effect round trip)
+const readUsers = () => {
+    try {
+        const stored = localStorage.getItem('workshop_users');
+        if (!stored) return [];
+        return JSON.parse(stored).filter(u => u.role !== 'Client' && u.status === 'Active');
+    } catch {
+        return [];
+    }
+};
+
+const readAttendance = () => {
+    try {
+        const stored = localStorage.getItem('workshop_attendance');
+        return stored ? JSON.parse(stored) : {};
+    } catch {
+        return {};
+    }
+};
 
 const UserAttendance = () => {
-    const [attendanceForm] = Form.useForm();
-    const [viewMode, setViewMode] = useState('daily'); 
-    const [selectedDate, setSelectedDate] = useState(dayjs().format('DD-MMM-YYYY'));
-    const [selectedMonth, setSelectedMonth] = useState(dayjs().format('MMM-YYYY'));
-    const [employees, setEmployees] = useState([]);
-    const [attendanceRecords, setAttendanceRecords] = useState({});
-    const [isMarkModalOpen, setIsMarkModalOpen] = useState(false);
-
-    useEffect(() => {
-        const storedUsers = localStorage.getItem('workshop_users');
-        if (storedUsers) {
-            const parsedUsers = JSON.parse(storedUsers);
-            setEmployees(parsedUsers.filter(u => u.role !== 'Client' && u.status === 'Active'));
-        }
-        const storedAttendance = localStorage.getItem('workshop_attendance');
-        if (storedAttendance) {
-            setAttendanceRecords(JSON.parse(storedAttendance));
-        }
-    }, []);
+    const [viewMode, setViewMode] = useState('daily');
+    const [selectedDate] = useState(dayjs().format('DD-MMM-YYYY'));
+    const [selectedMonth] = useState(dayjs().format('MMM-YYYY'));
+    const [employees] = useState(readUsers);
+    const [attendanceRecords, setAttendanceRecords] = useState(readAttendance);
 
     const getMinutesWorked = (checkIn, checkOut) => {
         if (!checkIn || !checkOut) return 0;
@@ -44,12 +50,6 @@ const UserAttendance = () => {
         setAttendanceRecords(updatedRecords);
         localStorage.setItem('workshop_attendance', JSON.stringify(updatedRecords));
         message.success('Attendance updated successfully.');
-    };
-
-    const handleFormSubmit = (values) => {
-        saveAttendanceLog(values.userKey, values.status, values.checkIn?.format('hh:mm A'), values.checkOut?.format('hh:mm A'));
-        setIsMarkModalOpen(false);
-        attendanceForm.resetFields();
     };
 
     const dailyDataSource = employees.map((emp) => {
@@ -82,6 +82,16 @@ const UserAttendance = () => {
         { title: 'Action', key: 'action', render: (_, record) => <Button type="link" onClick={() => saveAttendanceLog(record.key, 'Present', dayjs().format('hh:mm A'), '')}>Check In</Button> }
     ];
 
+    const monthlyColumns = [
+        { title: 'ID', dataIndex: 'id', width: 90 },
+        { title: 'Name', dataIndex: 'name', width: 220 },
+        { title: 'Role', dataIndex: 'role', width: 180 },
+        { title: 'Present', dataIndex: 'presentDays', width: 110, render: (v) => <Tag color="success">{v}</Tag> },
+        { title: 'Half Day', dataIndex: 'halfDays', width: 110, render: (v) => <Tag color="warning">{v}</Tag> },
+        { title: 'Absent', dataIndex: 'absentDays', width: 110, render: (v) => <Tag color="error">{v}</Tag> },
+        { title: 'Total Hours', dataIndex: 'monthlyTotalHours', width: 150 }
+    ];
+
     return (
         <Layout style={{ minHeight: '100vh', background: '#f4f6f9' }}>
             <Content style={{ padding: '32px', maxWidth: '1400px', margin: 'auto', width: '100%' }}>
@@ -96,7 +106,13 @@ const UserAttendance = () => {
                     </Radio.Group>
                 </div>
                 <Card bordered={false} bodyStyle={{ padding: 0 }}>
-                    <Table columns={viewMode === 'daily' ? dailyColumns : []} dataSource={viewMode === 'daily' ? dailyDataSource : monthlyDataSource} pagination={false} scroll={{ x: 1000 }} />
+                    <Table
+                        columns={viewMode === 'daily' ? dailyColumns : monthlyColumns}
+                        dataSource={viewMode === 'daily' ? dailyDataSource : monthlyDataSource}
+                        rowKey="key"
+                        pagination={false}
+                        scroll={{ x: 1000 }}
+                    />
                 </Card>
             </Content>
         </Layout>

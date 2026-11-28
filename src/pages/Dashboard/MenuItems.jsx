@@ -21,7 +21,7 @@ import { Link } from "react-router-dom";
 /**
  * PURE MENU (NO FIRESTORE, NO ASYNC)
  */
-export const getMenuItems = (role = "Customer"||"Admin"||"Workers") => {
+export const getMenuItems = (role = "Customer") => {
   const allItems = [
     {
       key: "1",
@@ -97,7 +97,7 @@ export const getMenuItems = (role = "Customer"||"Admin"||"Workers") => {
           label: <Link to="/dashboard/orders/all">All Orders</Link>,
           icon: <TeamOutlined />,
         },
-        ...(role === "Admin"|| "Customer"
+        ...(role === "Admin" || role === "Customer"
           ? [
               {
                 key: "7.2",

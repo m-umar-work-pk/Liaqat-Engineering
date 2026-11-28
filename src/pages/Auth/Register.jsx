@@ -568,7 +568,7 @@
 //     );
 // }
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Button, Form, Input, Typography, Upload, Progress, Select, message } from 'antd';
 import { UploadOutlined, LoadingOutlined } from '@ant-design/icons';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
