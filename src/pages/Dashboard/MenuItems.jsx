@@ -14,6 +14,12 @@ import {
   DashboardOutlined,
   ShoppingCartOutlined,
   DeleteOutlined,
+  BarChartOutlined,
+  FileTextOutlined,
+  InboxOutlined,
+  ShopOutlined,
+  CalendarOutlined,
+  MessageOutlined,
 } from "@ant-design/icons";
 
 import { Link } from "react-router-dom";
@@ -143,6 +149,47 @@ export const getMenuItems = (role = "Customer") => {
       label: <Link to="/dashboard/machines">Machines</Link>,
       icon: <ShoppingCartOutlined />,
     },
+
+    {
+      key: "13",
+      label: <Link to="/dashboard/schedule">Schedule</Link>,
+      icon: <CalendarOutlined />,
+    },
+    {
+      key: "14",
+      label: <Link to="/dashboard/chat">Chat</Link>,
+      icon: <MessageOutlined />,
+    },
+
+    ...(role === "Admin" || role === "Worker"
+      ? [
+          {
+            key: "15",
+            label: <Link to="/dashboard/inventory">Inventory</Link>,
+            icon: <InboxOutlined />,
+          },
+        ]
+      : []),
+
+    ...(role === "Admin"
+      ? [
+          {
+            key: "16",
+            label: <Link to="/dashboard/reports">Reports</Link>,
+            icon: <BarChartOutlined />,
+          },
+          {
+            key: "17",
+            label: <Link to="/dashboard/invoices">Invoices</Link>,
+            icon: <FileTextOutlined />,
+          },
+          {
+            key: "18",
+            label: <Link to="/dashboard/suppliers">Suppliers</Link>,
+            icon: <ShopOutlined />,
+          },
+        ]
+      : []),
 
     ...(role === "Admin"
       ? [

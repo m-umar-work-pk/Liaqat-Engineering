@@ -15,6 +15,12 @@ import Users from '../Dashboard/Users';
 import Orders from '../Dashboard/Orders';
 import Settings from '../Dashboard/Settings';
 import RecycleBin from '../Dashboard/RecycleBin';
+import Reports from '../Dashboard/Reports';
+import Invoices from '../Dashboard/Invoices';
+import Inventory from '../Dashboard/Inventory';
+import Suppliers from '../Dashboard/Suppliers';
+import Schedule from '../Dashboard/Schedule';
+import Chat from '../Dashboard/Chat';
 
 import PageNotFound from '@/components/pageNotFound';
 // ... (your other imports)
@@ -73,6 +79,43 @@ const AppRoutes = () => {
             <Route path='/machines/*' element={
                 <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
                     <Machines />
+                </PrivateRoute>
+            } />
+
+            {/* Business modules */}
+            <Route path='/reports/*' element={
+                <PrivateRoute allowedRoles={['Admin']}>
+                    <Reports />
+                </PrivateRoute>
+            } />
+
+            <Route path='/invoices/*' element={
+                <PrivateRoute allowedRoles={['Admin']}>
+                    <Invoices />
+                </PrivateRoute>
+            } />
+
+            <Route path='/inventory/*' element={
+                <PrivateRoute allowedRoles={['Admin', 'Worker']}>
+                    <Inventory />
+                </PrivateRoute>
+            } />
+
+            <Route path='/suppliers/*' element={
+                <PrivateRoute allowedRoles={['Admin']}>
+                    <Suppliers />
+                </PrivateRoute>
+            } />
+
+            <Route path='/schedule/*' element={
+                <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
+                    <Schedule />
+                </PrivateRoute>
+            } />
+
+            <Route path='/chat/*' element={
+                <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
+                    <Chat />
                 </PrivateRoute>
             } />
 
