@@ -1,10 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, Row, Col, Typography, Tag, Statistic } from 'antd';
 import { useAuth } from '@/context/Auth';
-import {
-  collection, onSnapshot, query, where
-} from 'firebase/firestore';
-import { firestore } from '@/config/firebase';
+import api from '@/config/api';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, AreaChart, Area
@@ -22,7 +19,7 @@ const AdminView = ({ projects, workers }) => {
   const projectStats = {
     total: projects.length,
     completed: projects.filter(p => p.status === 'Completed').length,
-    inProgress: projects.filter(p => p.status === 'In Progress').length,
+    inProgress: projects.filter(p => p.status === 'In Progress' || p.status === 'Processing').length,
     pending: projects.filter(p => p.status === 'Pending').length,
   };
 
@@ -56,13 +53,13 @@ const AdminView = ({ projects, workers }) => {
     <>
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="Total Projects" value={projectStats.total} prefix={<ProjectOutlined />} valueStyle={{ color: '#1d3557' }} /></Card>
+          <Card><Statistic title="Total Projects" value={projectStats.total} prefix={<ProjectOutlined />} styles={{ content: { color: '#1d3557' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="Completed" value={projectStats.completed} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#2a9d8f' }} /></Card>
+          <Card><Statistic title="Completed" value={projectStats.completed} prefix={<CheckCircleOutlined />} styles={{ content: { color: '#2a9d8f' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="In Progress" value={projectStats.inProgress} prefix={<ClockCircleOutlined />} valueStyle={{ color: '#457b9d' }} /></Card>
+          <Card><Statistic title="In Progress" value={projectStats.inProgress} prefix={<ClockCircleOutlined />} styles={{ content: { color: '#457b9d' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card><Statistic title="Workers" value={workers.length} prefix={<TeamOutlined />} /></Card>
@@ -140,7 +137,7 @@ const ClientView = ({ projects, userData }) => {
 
   const statusData = [
     { name: 'Completed', value: myProjects.filter(p => p.status === 'Completed').length },
-    { name: 'In Progress', value: myProjects.filter(p => p.status === 'In Progress').length },
+    { name: 'In Progress', value: myProjects.filter(p => p.status === 'In Progress' || p.status === 'Processing').length },
     { name: 'Pending', value: myProjects.filter(p => p.status === 'Pending').length },
   ];
 
@@ -148,8 +145,8 @@ const ClientView = ({ projects, userData }) => {
     <>
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}><Card><Statistic title="My Projects" value={myProjects.length} prefix={<ProjectOutlined />} /></Card></Col>
-        <Col xs={24} sm={8}><Card><Statistic title="Completed" value={myProjects.filter(p => p.status === 'Completed').length} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#2a9d8f' }} /></Card></Col>
-        <Col xs={24} sm={8}><Card><Statistic title="In Progress" value={myProjects.filter(p => p.status === 'In Progress').length} prefix={<ClockCircleOutlined />} valueStyle={{ color: '#457b9d' }} /></Card></Col>
+        <Col xs={24} sm={8}><Card><Statistic title="Completed" value={myProjects.filter(p => p.status === 'Completed').length} prefix={<CheckCircleOutlined />} styles={{ content: { color: '#2a9d8f' } }} /></Card></Col>
+        <Col xs={24} sm={8}><Card><Statistic title="In Progress" value={myProjects.filter(p => p.status === 'In Progress' || p.status === 'Processing').length} prefix={<ClockCircleOutlined />} styles={{ content: { color: '#457b9d' } }} /></Card></Col>
       </Row>
       <Card title="My Project Status">
         <ResponsiveContainer width="100%" height={300}>
@@ -168,7 +165,7 @@ const ClientView = ({ projects, userData }) => {
 
 const WorkerView = ({ projects }) => {
   const projectStats = {
-    inProgress: projects.filter(p => p.status === 'In Progress').length,
+    inProgress: projects.filter(p => p.status === 'In Progress' || p.status === 'Processing').length,
     pending: projects.filter(p => p.status === 'Pending').length,
     completed: projects.filter(p => p.status === 'Completed').length,
     totalRevenue: projects.reduce((sum, p) => sum + (Number(p.cost) || 0), 0),
@@ -193,13 +190,13 @@ const WorkerView = ({ projects }) => {
     <>
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="Active Projects" value={projectStats.inProgress} prefix={<ClockCircleOutlined />} valueStyle={{ color: '#457b9d' }} /></Card>
+          <Card><Statistic title="Active Projects" value={projectStats.inProgress} prefix={<ClockCircleOutlined />} styles={{ content: { color: '#457b9d' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="Pending Tasks" value={projectStats.pending} prefix={<ProjectOutlined />} valueStyle={{ color: '#e63946' }} /></Card>
+          <Card><Statistic title="Pending Tasks" value={projectStats.pending} prefix={<ProjectOutlined />} styles={{ content: { color: '#e63946' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card><Statistic title="Completed Tasks" value={projectStats.completed} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#2a9d8f' }} /></Card>
+          <Card><Statistic title="Completed Tasks" value={projectStats.completed} prefix={<CheckCircleOutlined />} styles={{ content: { color: '#2a9d8f' } }} /></Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card><Statistic title="Total Revenue" value={projectStats.totalRevenue} prefix={<DollarOutlined />} formatter={(v) => `Rs. ${Number(v || 0).toLocaleString()}`} /></Card>
@@ -245,15 +242,23 @@ const ChartPage = () => {
   const [workers, setWorkers] = useState([]);
 
   useEffect(() => {
-    const unsubProjects = onSnapshot(collection(firestore, 'projects'), (snap) => {
-      setProjects(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
-    const workerQuery = query(collection(firestore, 'users'), where('role', '==', 'Worker'));
-    const unsubWorkers = onSnapshot(workerQuery, (snap) => {
-      setWorkers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    const fetchData = async () => {
+      try {
+        const [projectsRes, usersRes] = await Promise.all([
+          api.getProjects(),
+          api.getUsers(),
+        ]);
+        setProjects(projectsRes?.projects || projectsRes || []);
+        const allUsers = usersRes?.users || usersRes || [];
+        setWorkers(allUsers.filter(u => u.role === 'Worker'));
+      } catch (err) {
+        console.error('Failed to fetch chart data:', err);
+      }
+    };
 
-    return () => { unsubProjects(); unsubWorkers(); };
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   return (

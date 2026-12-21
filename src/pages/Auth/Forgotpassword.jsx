@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Button, Form, Input, Typography, Result } from "antd";
+import { Button, Form, Input, Typography, Result, message } from "antd";
 import { Link, useNavigate } from "react-router-dom";
-import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "@/config/firebase";
+import api from "@/config/api";
 
 const { Title, Text } = Typography;
 const { Item } = Form;
@@ -18,23 +17,12 @@ const Reset_Password = () => {
     setLoading(true);
 
     try {
-      // Firebase triggers a secure email to the address provided
-      await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+      await api.post('/auth/forgot-password', { email: email.trim().toLowerCase() });
       setEmailSent(true);
-      window.toastify?.("Password reset email sent successfully!", "success");
+      message.success("Password reset email sent successfully!");
     } catch (error) {
       console.error("Reset Error:", error);
-
-      // Mapping Firebase error codes to user-friendly messages
-      const errorMessages = {
-        "auth/user-not-found": "No account found with this email.",
-        "auth/invalid-email": "The email address is invalid.",
-        "auth/too-many-requests": "Too many attempts. Please try again later.",
-        "auth/network-request-failed": "Network error. Please check your connection.",
-      };
-
-      const message = errorMessages[error.code] || "Something went wrong. Please try again.";
-      window.toastify?.(message, "error");
+      message.error(error.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -45,7 +33,7 @@ const Reset_Password = () => {
       <div
         className="card p-4 shadow"
         style={{
-          maxWidth: "450px",
+          maxWidth: "450px", width: "100%",
           margin: "50px auto",
           borderRadius: "12px",
           backgroundColor: "#fff",

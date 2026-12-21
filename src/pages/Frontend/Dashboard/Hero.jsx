@@ -16,13 +16,7 @@ import {
   DollarCircleOutlined,
   RiseOutlined,
 } from "@ant-design/icons";
-import {
-  collection,
-  onSnapshot,
-  query,
-  where,
-} from "firebase/firestore";
-import { firestore } from "@/config/firebase";
+import api from "@/config/api";
 
 const { Title } = Typography;
 
@@ -42,76 +36,55 @@ const Hero = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Projects listener
-    const unsubProjects = onSnapshot(
-      collection(firestore, "projects"),
-      (snapshot) => {
-        let rev = 0,
-          prof = 0,
-          pend = 0,
-          prog = 0,
-          comp = 0;
+    const fetchData = async () => {
+      try {
+        const [projectsRes, usersRes] = await Promise.all([
+          api.getProjects(),
+          api.getUsers(),
+        ]);
 
-        const projects = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
+        const projects = (projectsRes?.projects || projectsRes || []).map(p => ({
+          id: p._id || p.id,
+          ...p,
         }));
 
+        let rev = 0, prof = 0, pend = 0, prog = 0, comp = 0;
         projects.forEach((p) => {
           const cost = Number(p.cost) || 0;
           const exp = Number(p.expenses) || 0;
-
           rev += cost;
           prof += p.profit ? Number(p.profit) : cost - exp;
-
           if (p.status === "Pending") pend++;
-          else if (p.status === "In Progress") prog++;
+          else if (p.status === "In Progress" || p.status === "Processing") prog++;
           else if (p.status === "Completed") comp++;
         });
 
-        setStats((prev) => ({
-          ...prev,
+        setStats({
           revenue: rev,
           profit: prof,
           totalProjects: projects.length,
           pendingJobs: pend,
           inProgressJobs: prog,
           completedJobs: comp,
-        }));
+        });
 
         setRecentProjects(projects.slice(0, 4));
+
+        const allUsers = usersRes?.users || usersRes || [];
+        const workers = allUsers.filter(u => u.role === 'Worker');
+        setStats(prev => ({ ...prev, workerCount: workers.length }));
+        setActiveWorkers(workers.filter(w => w.status === "Active" || w.status === "On Duty"));
+
+        setLoading(false);
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err);
         setLoading(false);
       }
-    );
-
-    // Workers listener
-    const workerQuery = query(
-      collection(firestore, "users"),
-      where("role", "==", "worker")
-    );
-
-    const unsubWorkers = onSnapshot(workerQuery, (snapshot) => {
-      const workers = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      setStats((prev) => ({
-        ...prev,
-        workerCount: workers.length,
-      }));
-
-      setActiveWorkers(
-        workers.filter(
-          (w) => w.status === "Active" || w.status === "On Duty"
-        )
-      );
-    });
-
-    return () => {
-      unsubProjects();
-      unsubWorkers();
     };
+
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   if (loading)
@@ -122,10 +95,9 @@ const Hero = () => {
     );
 
   return (
-    <div style={{ padding: 24, backgroundColor: "#f0f2f5" }}>
-      <Title level={2}>Workshop Operations Dashboard</Title>
+    <div style={{ padding: 24, backgroundColor: "#f0f2f5", maxWidth: '1400px', width: '100%', margin: '0 auto' }}>
+      <Title level={2} style={{ fontSize: 'clamp(20px, 4vw, 32px)' }}>Workshop Operations Dashboard</Title>
 
-      {/* STATS */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} lg={6}>
           <Card>
@@ -180,7 +152,6 @@ const Hero = () => {
         </Col>
       </Row>
 
-      {/* TABLE + WORKERS */}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={16}>
           <Card title="Recently Updated Mechanical Logs">
@@ -188,6 +159,7 @@ const Hero = () => {
               dataSource={recentProjects}
               rowKey="id"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               columns={[
                 {
                   title: "ID",
@@ -209,7 +181,7 @@ const Hero = () => {
                       color={
                         s === "Completed"
                           ? "green"
-                          : s === "In Progress"
+                          : s === "In Progress" || s === "Processing"
                           ? "blue"
                           : "orange"
                       }
@@ -224,14 +196,14 @@ const Hero = () => {
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="🛠️ On-Duty Operators">
+          <Card title="On-Duty Operators" styles={{ body: { overflow: 'auto' } }}>
             <div>
   {activeWorkers.length === 0 ? (
     <p>No active workers</p>
   ) : (
     activeWorkers.map((w) => (
       <div
-        key={w.id}
+        key={w._id || w.id}
         style={{
           display: "flex",
           justifyContent: "space-between",

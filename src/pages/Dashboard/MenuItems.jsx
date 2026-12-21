@@ -13,13 +13,16 @@ import {
   FundProjectionScreenOutlined,
   DashboardOutlined,
   ShoppingCartOutlined,
-  DeleteOutlined,
   BarChartOutlined,
-  FileTextOutlined,
-  InboxOutlined,
-  ShopOutlined,
-  CalendarOutlined,
   MessageOutlined,
+  DeleteOutlined,
+  OrderedListOutlined,
+  FileAddOutlined,
+  ToolOutlined,
+  AuditOutlined,
+  SolutionOutlined,
+  ProfileOutlined,
+  FileTextOutlined,
 } from "@ant-design/icons";
 
 import { Link } from "react-router-dom";
@@ -37,17 +40,17 @@ export const getMenuItems = (role = "Customer") => {
     {
       key: "2",
       label: <Link to="/dashboard/about">About</Link>,
-      icon: <BuildOutlined />,
+      icon: <FileTextOutlined />,
     },
     {
       key: "3",
       label: <Link to="/dashboard/contact">Contact</Link>,
-      icon: <ContactsOutlined />,
+      icon: <MessageOutlined />,
     },
     {
       key: "4",
       label: <Link to="/dashboard/services">Services</Link>,
-      icon: <AppstoreOutlined />,
+      icon: <BuildOutlined />,
     },
 
     {
@@ -58,7 +61,7 @@ export const getMenuItems = (role = "Customer") => {
         {
           key: "5.1",
           label: <Link to="/dashboard/projects/all">All Projects</Link>,
-          icon: <ApartmentOutlined />,
+          icon: <AppstoreOutlined />,
         },
         ...(role === "Admin"
           ? [
@@ -75,7 +78,7 @@ export const getMenuItems = (role = "Customer") => {
     {
       key: "6",
       label: "Customers",
-      icon: <UserOutlined />,
+      icon: <ContactsOutlined />,
       children: [
         {
           key: "6.1",
@@ -96,19 +99,19 @@ export const getMenuItems = (role = "Customer") => {
     {
       key: "7",
       label: "Orders",
-      icon: <UserOutlined />,
+      icon: <OrderedListOutlined />,
       children: [
         {
           key: "7.1",
           label: <Link to="/dashboard/orders/all">All Orders</Link>,
-          icon: <TeamOutlined />,
+          icon: <ProfileOutlined />,
         },
         ...(role === "Admin" || role === "Customer"
           ? [
               {
                 key: "7.2",
                 label: <Link to="/dashboard/orders/add">Add Order</Link>,
-                icon: <UserAddOutlined />,
+                icon: <FileAddOutlined />,
               },
             ]
           : []),
@@ -118,12 +121,12 @@ export const getMenuItems = (role = "Customer") => {
     {
       key: "8",
       label: "Users",
-      icon: <UserOutlined />,
+      icon: <TeamOutlined />,
       children: [
         {
           key: "8.1",
           label: <Link to="/dashboard/users/all">All Users</Link>,
-          icon: <TeamOutlined />,
+          icon: <SolutionOutlined />,
         },
         ...(role === "Admin"
           ? [
@@ -137,7 +140,7 @@ export const getMenuItems = (role = "Customer") => {
                 label: (
                   <Link to="/dashboard/users/attendance">Attendance</Link>
                 ),
-                icon: <LoginOutlined />,
+                icon: <AuditOutlined />,
               },
             ]
           : []),
@@ -146,67 +149,61 @@ export const getMenuItems = (role = "Customer") => {
 
     {
       key: "9",
-      label: <Link to="/dashboard/machines">Machines</Link>,
-      icon: <ShoppingCartOutlined />,
+      label: "Machines",
+      icon: <ToolOutlined />,
+      children: [
+        {
+          key: "9.1",
+          label: <Link to="/dashboard/machines">All Machines</Link>,
+          icon: <ShoppingCartOutlined />,
+        },
+        ...(role === "Admin"
+          ? [
+              {
+                key: "9.2",
+                label: <Link to="/dashboard/machines/add">Add Machine</Link>,
+                icon: <AppstoreAddOutlined />,
+              },
+            ]
+          : []),
+      ],
+    },
+
+    {
+      key: "10",
+      label: <Link to="/dashboard/charts">Charts</Link>,
+      icon: <BarChartOutlined />,
     },
 
     {
       key: "13",
-      label: <Link to="/dashboard/schedule">Schedule</Link>,
-      icon: <CalendarOutlined />,
-    },
-    {
-      key: "14",
       label: <Link to="/dashboard/chat">Chat</Link>,
       icon: <MessageOutlined />,
     },
 
-    ...(role === "Admin" || role === "Worker"
-      ? [
-          {
-            key: "15",
-            label: <Link to="/dashboard/inventory">Inventory</Link>,
-            icon: <InboxOutlined />,
-          },
-        ]
-      : []),
-
     ...(role === "Admin"
       ? [
           {
-            key: "16",
-            label: <Link to="/dashboard/reports">Reports</Link>,
-            icon: <BarChartOutlined />,
-          },
-          {
-            key: "17",
-            label: <Link to="/dashboard/invoices">Invoices</Link>,
-            icon: <FileTextOutlined />,
-          },
-          {
-            key: "18",
-            label: <Link to="/dashboard/suppliers">Suppliers</Link>,
-            icon: <ShopOutlined />,
-          },
-        ]
-      : []),
-
-    ...(role === "Admin"
-      ? [
-          {
-            key: "10",
+            key: "11",
             label: <Link to="/dashboard/dashboard">Overview</Link>,
             icon: <DashboardOutlined />,
           },
           {
-            key: "11",
-            label: <Link to="/dashboard/settings">Settings</Link>,
-            icon: <SettingOutlined />,
-          },
-          {
             key: "12",
-            label: <Link to="/dashboard/recyclebin">Recycle Bin</Link>,
-            icon: <DeleteOutlined />,
+            label: "Settings",
+            icon: <SettingOutlined />,
+            children: [
+              {
+                key: "12.1",
+                label: <Link to="/dashboard/settings">General</Link>,
+                icon: <ProfileOutlined />,
+              },
+              {
+                key: "12.2",
+                label: <Link to="/dashboard/settings/recycle-bin">Recycle Bin</Link>,
+                icon: <DeleteOutlined />,
+              },
+            ],
           },
         ]
       : []),

@@ -1,9 +1,8 @@
 import { Card, Form, Input, Button, message } from 'antd';
 import { useState } from 'react';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { firestore } from '@/config/firebase'; // Ensure this path is correct
-import { useAuth } from '@/context/Auth';      // Matches the named export above
+import { useAuth } from '@/context/Auth';
 import { useNavigate } from 'react-router-dom';
+import api from '@/config/api';
 
 const AddCustomerTask = () => {
     const { user } = useAuth();
@@ -19,19 +18,19 @@ const AddCustomerTask = () => {
 
         setLoading(true);
         try {
-            await addDoc(collection(firestore, "tasks"), {
+            await api.post('/tasks', {
                 ...values,
                 customerId: user.uid,
                 customerName: user.fullName || "Anonymous",
                 status: 'pending',
-                createdAt: serverTimestamp(),
+                createdAt: new Date().toISOString(),
             });
 
             message.success("Project/Task added successfully!");
             form.resetFields();
             navigate('/dashboard/customer/my-projects');
         } catch (error) {
-            console.error("Firestore Error:", error);
+            console.error("Error:", error);
             message.error("Failed to add task.");
         } finally {
             setLoading(false);
@@ -39,8 +38,8 @@ const AddCustomerTask = () => {
     };
 
     return (
-        <div style={{ padding: '24px', maxWidth: '800px', margin: '0 auto' }}>
-            <Card title="Register New Project Request" bordered={false}>
+        <div style={{ padding: 24, maxWidth: '800px', width: '100%', margin: '0 auto' }}>
+            <Card title="Register New Project Request" variant="borderless">
                 <Form form={form} layout="vertical" onFinish={onFinish}>
                     <Form.Item name="title" label="Project Title" rules={[{ required: true }]}>
                         <Input placeholder="e.g., HVAC Installation" />

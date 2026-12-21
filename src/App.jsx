@@ -8,23 +8,18 @@ import ScreenLoader from "./components/ScreenLoader";
 
 const App = () => {
   const { loading } = useAuth();
-  console.log (loading)
   return (
     <ConfigProvider
       theme={{
-        token: {
-          colorPrimary: "#1d3557",
-        },
+        token: { colorPrimary: "#1d3557" },
         components: {
-          Button: {
-            controlOutline: 0,
-            primaryShadow: "none",
-          },
+          Button: { controlOutline: 0, primaryShadow: "none" },
         },
       }}
     >
       <AntApp>
-        {loading ? <ScreenLoader /> : <Routes />}
+        <Routes />
+        {loading && <ScreenLoader />}
       </AntApp>
     </ConfigProvider>
   );

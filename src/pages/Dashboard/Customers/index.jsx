@@ -1,41 +1,23 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Spin } from "antd";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, firestore } from "@/config/firebase";
+import { useAuth } from '@/context/Auth';
 
 import All from "./All";
 import Add from "./Add";
+import Edit from "./Edit";
 
 const AdminRoute = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState(null);
+  const { userData } = useAuth();
 
   useEffect(() => {
-    const fetchUserRole = async () => {
-      try {
-        const currentUser = auth.currentUser;
-
-        if (!currentUser) {
-          setLoading(false);
-          return;
-        }
-
-        const userRef = doc(firestore, "users", currentUser.uid);
-        const userSnap = await getDoc(userRef);
-
-        if (userSnap.exists()) {
-          setRole(userSnap.data().role || "");
-        }
-      } catch (error) {
-        console.error("Error fetching role:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserRole();
-  }, []);
+    if (userData) {
+      setRole(userData.role || "");
+    }
+    setLoading(false);
+  }, [userData]);
 
   if (loading) {
     return (
@@ -52,7 +34,6 @@ const AdminRoute = ({ children }) => {
     );
   }
 
-  // Only Admin can access Add Project page
   if (role !== "Admin") {
     return <Navigate to="/dashboard/projects/all" replace />;
   }
@@ -63,23 +44,28 @@ const AdminRoute = ({ children }) => {
 const Customer = () => {
   return (
     <Routes>
-      {/* All users can view projects */}
       <Route path="all" element={<All />} />
 
-      {/* Admin only */}
-      <Route
-        path="add"
-        element={
-          <AdminRoute>
-            <Add />
-          </AdminRoute>
-        }
-      />
+        <Route
+          path="add"
+          element={
+            <AdminRoute>
+              <Add />
+            </AdminRoute>
+          }
+        />
 
-      {/* Redirect default route */}
+        <Route
+          path="edit/:id"
+          element={
+            <AdminRoute>
+              <Edit />
+            </AdminRoute>
+          }
+        />
+
       <Route path="" element={<Navigate to="all" replace />} />
 
-      {/* 404 */}
       <Route
         path="*"
         element={

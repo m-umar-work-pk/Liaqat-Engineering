@@ -6,10 +6,9 @@ const PrivateRoute = ({ children, allowedRoles = [] }) => {
   const { user, userData, loading } = useAuth();
   const location = useLocation();
 
-  // Role comes straight from the auth context — no extra state/effect needed.
   const role = userData?.role || null;
 
-  // Loading Firebase Auth
+  // Loading auth state
   if (loading) {
     return (
       <div

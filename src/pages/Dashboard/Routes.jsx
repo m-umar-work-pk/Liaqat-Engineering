@@ -15,15 +15,10 @@ import Users from '../Dashboard/Users';
 import Orders from '../Dashboard/Orders';
 import Settings from '../Dashboard/Settings';
 import RecycleBin from '../Dashboard/RecycleBin';
-import Reports from '../Dashboard/Reports';
-import Invoices from '../Dashboard/Invoices';
-import Inventory from '../Dashboard/Inventory';
-import Suppliers from '../Dashboard/Suppliers';
-import Schedule from '../Dashboard/Schedule';
-import Chat from '../Dashboard/Chat';
 
+import ChartPage from '../Dashboard/Chart';
+import ChatPage from '../Dashboard/Chat';
 import PageNotFound from '@/components/pageNotFound';
-// ... (your other imports)
 
 const AppRoutes = () => {
     return (
@@ -50,7 +45,7 @@ const AppRoutes = () => {
                 </PrivateRoute>
             } />
 
-            {/* CRUD Modules - Protected by role (Example: Admin only) */}
+            {/* CRUD Modules */}
 
             <Route path='/projects/*' element={
                 <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
@@ -82,40 +77,15 @@ const AppRoutes = () => {
                 </PrivateRoute>
             } />
 
-            {/* Business modules */}
-            <Route path='/reports/*' element={
-                <PrivateRoute allowedRoles={['Admin']}>
-                    <Reports />
-                </PrivateRoute>
-            } />
-
-            <Route path='/invoices/*' element={
-                <PrivateRoute allowedRoles={['Admin']}>
-                    <Invoices />
-                </PrivateRoute>
-            } />
-
-            <Route path='/inventory/*' element={
-                <PrivateRoute allowedRoles={['Admin', 'Worker']}>
-                    <Inventory />
-                </PrivateRoute>
-            } />
-
-            <Route path='/suppliers/*' element={
-                <PrivateRoute allowedRoles={['Admin']}>
-                    <Suppliers />
-                </PrivateRoute>
-            } />
-
-            <Route path='/schedule/*' element={
+            <Route path='/charts' element={
                 <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
-                    <Schedule />
+                    <ChartPage />
                 </PrivateRoute>
             } />
 
-            <Route path='/chat/*' element={
-                <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
-                    <Chat />
+            <Route path='/chat' element={
+                <PrivateRoute allowedRoles={['Admin', 'Customer']}>
+                    <ChatPage />
                 </PrivateRoute>
             } />
 
@@ -124,13 +94,12 @@ const AppRoutes = () => {
                     <Overview />
                 </PrivateRoute>
             } />
-            <Route path='/settings/*' element={
+            <Route path='/settings' element={
                 <PrivateRoute allowedRoles={['Admin']}>
                     <Settings />
                 </PrivateRoute>
             } />
-
-            <Route path='/recyclebin/*' element={
+            <Route path='/settings/recycle-bin' element={
                 <PrivateRoute allowedRoles={['Admin']}>
                     <RecycleBin />
                 </PrivateRoute>
