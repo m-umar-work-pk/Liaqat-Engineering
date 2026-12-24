@@ -20,22 +20,15 @@ router.get('/geo', auth, async (req, res) => {
         const data = await r.json();
         const parsed = svc.parse(data);
         if (parsed.lat && parsed.lon) return res.json(parsed);
-      } catch {}
+      } catch {
+        // try the next geo service
+      }
     }
     res.json(null);
   } catch {
     res.json(null);
   }
 });
-
-const fetchGeo = async (ip) => {
-  try {
-    const res = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,lat,lon,timezone,isp`);
-    const data = await res.json();
-    if (data.status === 'success') return data;
-  } catch {}
-  return null;
-};
 
 router.post('/track', auth, async (req, res) => {
   try {
@@ -83,14 +76,18 @@ router.post('/track', auth, async (req, res) => {
       try {
         const r = await fetch(`http://ip-api.com/json/${cleanIp}?fields=status,country,countryCode,regionName,city,lat,lon,timezone,isp`);
         geo = await r.json();
-      } catch {}
+      } catch {
+        // best-effort lookup; fall through to the fallback
+      }
     }
 
     if (!geo || geo.status !== 'success') {
       try {
         const r = await fetch('http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,lat,lon,timezone,isp');
         geo = await r.json();
-      } catch {}
+      } catch {
+        // best-effort lookup; fall back to defaults
+      }
     }
 
     const location = await Location.findOneAndUpdate(
@@ -125,7 +122,7 @@ router.post('/track', auth, async (req, res) => {
     );
 
     res.json(location);
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Failed to track location' });
   }
 });
@@ -140,7 +137,7 @@ router.get('/active', auth, async (req, res) => {
     }
     const locations = await Location.find(query).sort({ lastActive: -1 });
     res.json(locations);
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Failed to fetch active users' });
   }
 });
@@ -149,7 +146,7 @@ router.get('/all', auth, adminOnly, async (req, res) => {
   try {
     const locations = await Location.find({}).sort({ lastActive: -1 });
     res.json(locations);
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Failed to fetch locations' });
   }
 });
@@ -208,7 +205,7 @@ router.get('/all-users', auth, async (req, res) => {
     });
 
     res.json(result);
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Failed to fetch users with locations' });
   }
 });
@@ -221,7 +218,7 @@ router.post('/heartbeat', auth, async (req, res) => {
       { upsert: true }
     );
     res.json({ ok: true });
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Heartbeat failed' });
   }
 });
@@ -233,7 +230,7 @@ router.post('/deactivate', auth, async (req, res) => {
       { isActive: false }
     );
     res.json({ ok: true });
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Deactivate failed' });
   }
 });
@@ -242,7 +239,7 @@ router.delete('/:uid', auth, adminOnly, async (req, res) => {
   try {
     await Location.findOneAndDelete({ uid: req.params.uid });
     res.json({ message: 'Location deleted' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Delete failed' });
   }
 });
@@ -262,7 +259,7 @@ router.get('/analytics', auth, adminOnly, async (req, res) => {
     const recentLogins = await Location.find().sort({ lastActive: -1 }).limit(20);
 
     res.json({ totalLocations, activeNow, byCountry, byRole, recentLogins });
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Analytics failed' });
   }
 });

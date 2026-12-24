@@ -6,7 +6,7 @@ import api from '@/config/api';
 import { useAuth } from '@/context/Auth';
 import { ArrowLeftOutlined, DownloadOutlined, PrinterOutlined, LeftOutlined, RightOutlined, DeleteOutlined, EditOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import jsPDF from 'jspdf';
-import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin';
+import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin/moveToRecycleBin';
 
 const { Title, Text } = Typography;
 

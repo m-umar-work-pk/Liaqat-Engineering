@@ -24,7 +24,7 @@ export const auth = async (req, res, next) => {
     req.userId = user._id.toString();
     req.userUid = user.uid || user._id.toString();
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ message: 'Invalid token' });
   }
 };

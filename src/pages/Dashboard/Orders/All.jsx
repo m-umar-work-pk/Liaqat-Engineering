@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Typography, Row, Col, Table, Tag, Space, Button, Input, Select, Popconfirm, message, Modal, Form, InputNumber, DatePicker, Avatar, Grid, Dropdown, Spin, Card, Divider } from 'antd';
 import { EditOutlined, DeleteOutlined, PlusOutlined, SearchOutlined, SendOutlined, MessageOutlined, CheckOutlined, CheckCircleOutlined, UserOutlined, PaperClipOutlined, PictureOutlined, VideoCameraOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, CloseCircleOutlined, DollarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -93,7 +93,7 @@ const AllOrders = () => {
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
-    const [chatOrder, setChatOrder] = useState(null);
+    const [selectedOrder, setSelectedOrder] = useState(null);
     const [chatInput, setChatInput] = useState('');
     const [uploading, setUploading] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
@@ -114,7 +114,10 @@ const AllOrders = () => {
     const isCustomer = currentUser?.role === 'Customer';
     const screens = Grid.useBreakpoint();
 
-    const markOrderAsRead = async (order) => {
+    // Derive the open chat from the latest polled orders instead of syncing state in an effect
+    const chatOrder = selectedOrder ? orders.find(o => o.key === selectedOrder.key) || selectedOrder : null;
+
+    const markOrderAsRead = useCallback(async (order) => {
         if (!order || !currentUser?.uid) return;
         const msgs = order.chat || [];
         let changed = false;
@@ -129,16 +132,13 @@ const AllOrders = () => {
             return m;
         });
         if (changed) {
-            try { await api.updateOrder(order.key, { chat: updated }); } catch {}
+            try { await api.updateOrder(order.key, { chat: updated }); } catch { /* best-effort read receipt */ }
         }
-    };
+    }, [currentUser]);
 
     useEffect(() => {
-        if (chatOrder) {
-            const fresh = orders.find(o => o.key === chatOrder.key);
-            if (fresh) { setChatOrder(fresh); markOrderAsRead(fresh); }
-        }
-    }, [orders]);
+        if (chatOrder) markOrderAsRead(chatOrder);
+    }, [chatOrder, markOrderAsRead]);
 
     useEffect(() => {
         let intervalId;
@@ -293,11 +293,6 @@ const AllOrders = () => {
         catch { message.error("Failed to update status"); }
     };
 
-    const updatePaymentStatus = async (key, paymentStatus) => {
-        try { await api.updateOrder(key, { paymentStatus }); message.success(`Payment: ${paymentStatus}`); }
-        catch { message.error("Failed to update payment"); }
-    };
-
     const showEditModal = (order) => {
         setEditingOrder(order);
         setEditModalOpen(true);
@@ -331,7 +326,7 @@ const AllOrders = () => {
             title: '', key: 'actions', width: 120,
             render: (_, record) => (
                 <Space size={4} wrap>
-                    <Button type="text" size="small" icon={<MessageOutlined style={{ color: '#faad14' }} />} onClick={() => setChatOrder(record)} />
+                    <Button type="text" size="small" icon={<MessageOutlined style={{ color: '#faad14' }} />} onClick={() => setSelectedOrder(record)} />
 
                     {isCustomer && record.orderStatus === 'Placed' && record.createdByUid === currentUser?.uid && (
                         <>
@@ -390,7 +385,7 @@ const AllOrders = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {filteredOrders.map(order => (
                         <Card key={order.key} size="small" style={{ borderRadius: 8 }}
-                            extra={<Button type="text" icon={<MessageOutlined style={{ color: '#faad14' }} />} onClick={() => setChatOrder(order)} />}>
+                            extra={<Button type="text" icon={<MessageOutlined style={{ color: '#faad14' }} />} onClick={() => setSelectedOrder(order)} />}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                                 <div>
                                     <Text code style={{ fontSize: 10 }}>{order.orderId}</Text>
@@ -433,7 +428,7 @@ const AllOrders = () => {
             {/* Chat Modal */}
             <Modal
                 title={<span><MessageOutlined style={{ marginRight: 8 }} />Chat — {chatOrder?.orderId || ''}</span>}
-                open={!!chatOrder} onCancel={() => setChatOrder(null)} footer={null}
+                open={!!chatOrder} onCancel={() => setSelectedOrder(null)} footer={null}
                 width={screens.xs ? '95%' : 520} styles={{ body: { padding: 0 } }}
             >
                 <div style={{ background: '#f7f8fa', padding: screens.xs ? 10 : 16, maxHeight: screens.xs ? 300 : 420, overflowY: 'auto' }}>

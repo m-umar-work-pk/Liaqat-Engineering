@@ -84,7 +84,7 @@ router.delete('/:public_id', auth, async (req, res) => {
     const { public_id } = req.params;
     await cloudinary.uploader.destroy(public_id, { resource_type: 'auto' });
     res.json({ message: 'Deleted successfully' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ message: 'Delete failed' });
   }
 });

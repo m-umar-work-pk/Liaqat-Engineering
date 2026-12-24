@@ -52,7 +52,7 @@ const AddOrder = () => {
             };
             fetchCustomerName();
         }
-    }, [currentUser, isCustomer]);
+    }, [currentUser, isCustomer, form]);
 
     const handleCustomerSelect = (id) => {
         const c = customers.find(x => (x._id || x.id) === id);

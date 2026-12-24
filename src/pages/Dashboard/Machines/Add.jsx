@@ -89,7 +89,7 @@ const AddMachine = () => {
     }
     try {
       setLoading(true);
-      const cleanValues = Object.fromEntries(Object.entries(values).filter(([_, v]) => v !== undefined));
+      const cleanValues = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
       if (isEdit) {
         await api.updateMachine(machineId, {
           ...cleanValues,

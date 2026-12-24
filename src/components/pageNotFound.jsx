@@ -7,7 +7,7 @@ const { Title, Paragraph } = Typography;
 
 const PageNotFound = () => {
     const navigate = useNavigate();
-    const { user, userData } = useAuth();
+    const { user } = useAuth();
 
     const getDashboardPath = () => {
         // `role` lives on the user profile (userData), not on the auth user

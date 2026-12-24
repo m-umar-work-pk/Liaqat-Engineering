@@ -19,6 +19,13 @@ const Dashboard = () => {
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Adjust during render: collapse the sidebar whenever we enter the mobile layout
+  const [wasMobile, setWasMobile] = useState(false);
+  if (isMobile !== wasMobile) {
+    setWasMobile(isMobile);
+    if (isMobile) setCollapsed(true);
+  }
+
   const { user, handleLogout } = useAuth();
   const navigate = useNavigate();
 
@@ -27,10 +34,6 @@ const Dashboard = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  useEffect(() => {
-    if (isMobile) setCollapsed(true);
-  }, [isMobile]);
 
   useEffect(() => {
     const fetchUserData = async () => {

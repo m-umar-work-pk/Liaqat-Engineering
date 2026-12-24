@@ -26,20 +26,19 @@ const AllUsers = () => {
 
   const isAdmin = userData?.role === 'Admin';
 
-  const fetchUsers = async () => {
-    try {
-      const res = await api.getUsers();
-      const list = Array.isArray(res) ? res : (res.users || res.data || []);
-      const mapped = list.map(u => ({ key: u._id || u.id, ...u }));
-      setUsers(mapped);
-    } catch {
-      message.error("Failed to fetch users.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await api.getUsers();
+        const list = Array.isArray(res) ? res : (res.users || res.data || []);
+        const mapped = list.map(u => ({ key: u._id || u.id, ...u }));
+        setUsers(mapped);
+      } catch {
+        message.error("Failed to fetch users.");
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchUsers();
     const interval = setInterval(fetchUsers, 10000);
     return () => clearInterval(interval);

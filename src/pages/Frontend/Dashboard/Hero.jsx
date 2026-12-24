@@ -54,9 +54,10 @@ const Hero = () => {
           const exp = Number(p.expenses) || 0;
           rev += cost;
           prof += p.profit ? Number(p.profit) : cost - exp;
-          if (p.status === "Pending") pend++;
-          else if (p.status === "In Progress" || p.status === "Processing") prog++;
-          else if (p.status === "Completed") comp++;
+          const status = String(p.status || "").toLowerCase();
+          if (status === "pending") pend++;
+          else if (status === "in progress" || status === "processing") prog++;
+          else if (status === "completed") comp++;
         });
 
         setStats({
@@ -71,9 +72,14 @@ const Hero = () => {
         setRecentProjects(projects.slice(0, 4));
 
         const allUsers = usersRes?.users || usersRes || [];
-        const workers = allUsers.filter(u => u.role === 'Worker');
+        // Roles/status are stored inconsistently ("Worker"/"worker", "active"/"Active"),
+        // so filter case-insensitively instead of relying on an exact match.
+        const workers = allUsers.filter(u => String(u.role || "").toLowerCase() === "worker");
         setStats(prev => ({ ...prev, workerCount: workers.length }));
-        setActiveWorkers(workers.filter(w => w.status === "Active" || w.status === "On Duty"));
+        setActiveWorkers(workers.filter(w => {
+          const status = String(w.status || "").toLowerCase();
+          return status === "active" || status === "on duty" || status === "on-duty";
+        }));
 
         setLoading(false);
       } catch (err) {

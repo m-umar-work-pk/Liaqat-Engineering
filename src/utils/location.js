@@ -48,7 +48,7 @@ async function fetchGeoFromIP() {
   try {
     const data = await api.getGeo();
     if (data && data.lat && data.lon) return data;
-  } catch {}
+  } catch { /* IP geolocation unavailable; fall back to browser geo */ }
   return null;
 }
 
@@ -87,7 +87,7 @@ export async function trackLocation(force = false) {
     }
     trackedOnce = true;
     lastTrackTime = Date.now();
-  } catch {}
+  } catch { /* tracking is best-effort; never block the caller */ }
 }
 
 let heartbeatTimer = null;
@@ -129,6 +129,6 @@ export async function deactivateOnUnload() {
   } catch {
     try {
       await api.deactivateLocation();
-    } catch {}
+    } catch { /* already offline; nothing left to do */ }
   }
 }

@@ -26,12 +26,16 @@ const usePolling = (fetchFn, intervalMs = 5000, enabled = true) => {
   useEffect(() => {
     mountedRef.current = true;
     if (!enabled) {
-      setLoading(false);
       return;
     }
 
-    fetchData();
-    intervalRef.current = setInterval(fetchData, intervalMs);
+    // fetchData only sets state after an await; call it through an
+    // effect-local callback so the initial fetch counts as async work.
+    const poll = () => {
+      fetchData();
+    };
+    poll();
+    intervalRef.current = setInterval(poll, intervalMs);
 
     return () => {
       mountedRef.current = false;
@@ -42,6 +46,9 @@ const usePolling = (fetchFn, intervalMs = 5000, enabled = true) => {
   const refetch = useCallback(() => {
     fetchData();
   }, [fetchData]);
+
+  // Polling disabled → nothing is in flight; adjust during render instead of in the effect
+  if (!enabled && loading) setLoading(false);
 
   return { data, loading, error, refetch };
 };

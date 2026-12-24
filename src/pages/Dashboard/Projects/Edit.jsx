@@ -1,10 +1,8 @@
 import { useState, useEffect } from "react";
-import { Card, Form, Input, Button, Select, DatePicker, message, Row, Col, Spin, Typography } from "antd";
+import { Card, Form, Input, Button, Select, DatePicker, message, Row, Col, Spin } from "antd";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import api from '@/config/api';
-
-const { Title } = Typography;
 
 const EditProject = () => {
   const [loading, setLoading] = useState(true);

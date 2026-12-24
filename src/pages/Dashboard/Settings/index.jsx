@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Row, Col, Typography, Card, Tag, Button, Table, Avatar, Modal, message, Space, Statistic, Spin, Tabs } from 'antd';
-import { UserOutlined, SafetyCertificateOutlined, LogoutOutlined, DeleteOutlined, GlobalOutlined, ReloadOutlined, EnvironmentOutlined, TeamOutlined, PoweroffOutlined } from '@ant-design/icons';
+import { UserOutlined, LogoutOutlined, DeleteOutlined, GlobalOutlined, ReloadOutlined, EnvironmentOutlined, TeamOutlined, PoweroffOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/Auth';
 import api from '@/config/api';
@@ -42,6 +42,10 @@ const createMarkerIcon = (color) => {
   });
 };
 
+// Module-level so render stays pure (react-hooks/purity): "seen in the last 5 minutes"
+const isRecentlyActive = (loc) =>
+  loc.isActive && loc.lastActive && Date.now() - new Date(loc.lastActive).getTime() < 5 * 60 * 1000;
+
 const FitBounds = ({ locations }) => {
   const map = useMap();
   useEffect(() => {
@@ -81,7 +85,7 @@ const Settings = () => {
     try {
       const data = await api.getAnalytics();
       setAnalytics(data);
-    } catch {}
+    } catch { /* analytics are optional */ }
   }, [isAdmin]);
 
   useEffect(() => {
@@ -152,13 +156,12 @@ const Settings = () => {
     setDeactivateLoading(true);
     try {
       await api.deactivateLocation();
-    } catch {}
+    } catch { /* best-effort: log out even if deactivation fails */ }
     handleLogout();
     navigate('/auth/login');
   };
 
-  const activeLocations = locations.filter(l => l.isActive && l.lastActive && (Date.now() - new Date(l.lastActive).getTime()) < 5 * 60 * 1000);
-  const validMapLocations = locations.filter(l => l.lat && l.lon && l.lat !== 0 && l.lon !== 0 && l.isActive && l.lastActive && (Date.now() - new Date(l.lastActive).getTime()) < 5 * 60 * 1000);
+  const validMapLocations = locations.filter(l => l.lat && l.lon && l.lat !== 0 && l.lon !== 0 && isRecentlyActive(l));
 
   const locationGroups = {};
   validMapLocations.forEach((loc) => {

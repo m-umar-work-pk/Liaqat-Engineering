@@ -16,7 +16,7 @@ import {
 } from "antd";
 import api from "@/config/api";
 import { useNavigate } from "react-router-dom";
-import { ExclamationCircleFilled, UploadOutlined, LoadingOutlined } from "@ant-design/icons";
+import { ExclamationCircleFilled, UploadOutlined } from "@ant-design/icons";
 import { useAuth } from "@/context/Auth";
 
 const { Text, Title } = Typography;
@@ -89,7 +89,7 @@ const AllCustomer = () => {
               deletedByName: userData?.name,
               deletedByEmail: userData?.email,
             });
-            try { await api.deleteConversation(conv._id || conv.id); } catch {}
+            try { await api.deleteConversation(conv._id || conv.id); } catch { /* conversation already gone */ }
           }
 
           setCustomers((prev) => prev.filter((c) => c._id !== id));
@@ -110,7 +110,7 @@ const AllCustomer = () => {
         prev.map((c) => (c._id === customerId ? { ...c, avatarUrl: result.url } : c))
       );
       message.success("Profile picture uploaded!");
-    } catch (error) {
+    } catch {
       message.error("Upload failed");
     }
   };

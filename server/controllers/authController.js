@@ -13,7 +13,9 @@ const fetchGeo = async (ip) => {
     const r = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,lat,lon,timezone,isp`);
     const d = await r.json();
     if (d.status === 'success') return d;
-  } catch {}
+  } catch {
+    // best-effort lookup; ignore network errors
+  }
   return null;
 };
 
@@ -83,10 +85,8 @@ export const login = async (req, res, next) => {
     const { email, password } = req.body;
 
     let user = await User.findOne({ email });
-    let isCustomer = false;
     if (!user) {
       user = await Customer.findOne({ email });
-      isCustomer = true;
     }
 
     if (!user) return res.status(401).json({ message: 'Invalid email or password' });
@@ -142,7 +142,9 @@ export const login = async (req, res, next) => {
         },
         { upsert: true }
       );
-    } catch {}
+    } catch {
+      // best-effort tracking; ignore failures
+    }
   } catch (err) {
     next(err);
   }
@@ -184,7 +186,9 @@ export const logout = async (req, res) => {
       { uid: req.user.uid || req.user._id.toString() },
       { isActive: false }
     );
-  } catch {}
+  } catch {
+    // best-effort cleanup; ignore failures
+  }
 
   res.json({ message: 'Logged out' });
 };

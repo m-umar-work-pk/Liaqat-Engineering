@@ -51,7 +51,11 @@ export const updateCustomer = async (req, res, next) => {
     const doc = await Customer.findById(req.params.id);
     if (!doc) return res.status(404).json({ message: 'Not found' });
 
-    const { _id, key, confirmPassword, password, ...rest } = req.body;
+    const { password, ...rest } = req.body;
+    // Exclude immutable/derived fields so they are never copied onto the document.
+    delete rest._id;
+    delete rest.key;
+    delete rest.confirmPassword;
     Object.assign(doc, rest);
 
     if (password) {

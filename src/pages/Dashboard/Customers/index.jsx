@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Spin } from "antd";
 import { useAuth } from '@/context/Auth';
@@ -8,16 +7,7 @@ import Add from "./Add";
 import Edit from "./Edit";
 
 const AdminRoute = ({ children }) => {
-  const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState(null);
-  const { userData } = useAuth();
-
-  useEffect(() => {
-    if (userData) {
-      setRole(userData.role || "");
-    }
-    setLoading(false);
-  }, [userData]);
+  const { userData, loading } = useAuth();
 
   if (loading) {
     return (
@@ -34,7 +24,7 @@ const AdminRoute = ({ children }) => {
     );
   }
 
-  if (role !== "Admin") {
+  if (userData?.role !== "Admin") {
     return <Navigate to="/dashboard/customers/all" replace />;
   }
 

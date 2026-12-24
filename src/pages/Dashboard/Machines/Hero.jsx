@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/Auth';
 import { SearchOutlined, ToolOutlined, PlusOutlined, DeleteOutlined, DownloadOutlined, PrinterOutlined, CloseOutlined, LeftOutlined, RightOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import jsPDF from 'jspdf';
-import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin';
+import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin/moveToRecycleBin';
 
 const { Title, Text } = Typography;
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Table, Button, Space, Popconfirm, Typography, message, Modal, Form, Input, Select, DatePicker, Row, Col, Tag, Statistic, Card
+  Table, Button, Space, Typography, message, Modal, Form, Input, Select, DatePicker, Row, Col, Tag, Statistic, Card
 } from "antd";
 import { EditOutlined, DeleteOutlined, SearchOutlined, ExclamationCircleFilled, ClockCircleOutlined, SyncOutlined, CheckCircleOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import api from "@/config/api";
@@ -68,8 +68,13 @@ const AllProjects = () => {
   };
 
   useEffect(() => {
-    fetchStats();
-    const intervalId = setInterval(fetchStats, 10000);
+    // fetchStats updates state after an await; call it via an effect-local
+    // callback so the initial fetch is treated as async work.
+    const poll = () => {
+      fetchStats();
+    };
+    poll();
+    const intervalId = setInterval(poll, 10000);
     return () => clearInterval(intervalId);
   }, []);
 

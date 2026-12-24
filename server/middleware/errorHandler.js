@@ -1,3 +1,5 @@
+// Express identifies error middleware by its 4-arg signature, so `_next` must stay declared even though it's unused.
+// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, _next) {
   console.error(`[ERROR] ${req.method} ${req.url}:`, err.message);
 

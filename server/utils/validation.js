@@ -131,10 +131,12 @@ export function validate(schema) {
       schema.parse(req.body);
       next();
     } catch (err) {
+      // Zod v4 exposes `issues`; the v3 `errors` alias was removed.
       if (err instanceof z.ZodError) {
+        const issues = err.issues || [];
         return res.status(400).json({
           message: 'Validation failed',
-          errors: err.errors.map(e => ({ field: e.path.join('.'), message: e.message })),
+          errors: issues.map(e => ({ field: e.path.join('.'), message: e.message })),
         });
       }
       next(err);

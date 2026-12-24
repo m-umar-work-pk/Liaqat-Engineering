@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Typography, Row, Col, Input, Button, message, Modal, Tag, Avatar, Grid, Badge, Dropdown, Spin } from 'antd';
 import { SendOutlined, MessageOutlined, PlusOutlined, UserOutlined, ArrowLeftOutlined, DeleteOutlined, EllipsisOutlined, CheckOutlined, CheckCircleOutlined, StopOutlined, SearchOutlined, PaperClipOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, VideoCameraOutlined, PictureOutlined, TeamOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import api from '@/config/api';
 
 import { useAuth } from '@/context/Auth';
 import ScreenLoader from '@/components/ScreenLoader';
-import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin';
+import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin/moveToRecycleBin';
 
 const { Title, Text } = Typography;
 
@@ -19,7 +19,9 @@ const VoiceWaveform = ({ isPlaying, isMine, onClick, duration }) => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 1.5, height: 32, flex: 1 }}>
                 {Array.from({ length: bars }).map((_, i) => {
                     const baseHeight = Math.sin(i * 0.5) * 8 + 10;
-                    const animHeight = isPlaying ? Math.sin(Date.now() * 0.01 + i * 0.8) * 10 + 14 : baseHeight;
+                    // Deterministic per-bar height while playing: the `waveBar` CSS animation
+                    // drives the motion (Date.now() is impure and cannot run during render).
+                    const animHeight = isPlaying ? Math.sin(i * 0.8) * 10 + 14 : baseHeight;
                     return (
                         <div key={i} style={{
                             width: 3,
@@ -89,7 +91,6 @@ const ChatPage = () => {
     const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
     const [groupSearch, setGroupSearch] = useState('');
     const [groupMembersModal, setGroupMembersModal] = useState(false);
-    const [groupBlockedMembers, setGroupBlockedMembers] = useState([]);
     const [uploading, setUploading] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
     const [audioBlob, setAudioBlob] = useState(null);
@@ -97,7 +98,7 @@ const ChatPage = () => {
     const [playingAudio, setPlayingAudio] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
     const [notifications, setNotifications] = useState([]);
-    const [lastMsgCount, setLastMsgCount] = useState({});
+    const lastMsgCountRef = useRef({});
     const chatEndRef = useRef(null);
     const fileInputRef = useRef(null);
     const videoInputRef = useRef(null);
@@ -106,23 +107,18 @@ const ChatPage = () => {
     const audioRef = useRef(null);
     const isAdmin = adminRoles.includes(currentUser?.role);
 
-    const userUidRef = useRef(null);
-    const isAdminRef = useRef(false);
-    userUidRef.current = user?.uid;
-    isAdminRef.current = isAdmin;
-
     useEffect(() => {
         const fetchConversations = async () => {
             try {
                 let list = await api.getConversations();
                 list = (Array.isArray(list) ? list : []).map(c => ({ ...c, key: c._id || c.id || c.key }));
-                const currentIsAdmin = isAdminRef.current;
-                const currentUid = userUidRef.current;
-                if (!currentIsAdmin) {
-                    list = list.filter(c => c.participants?.includes(currentUid || ''));
+                if (!isAdmin) {
+                    list = list.filter(c => c.participants?.includes(user?.uid || ''));
                 }
                 list = list.sort((a, b) => ((b.lastMessageAt || b.createdAt || '') > (a.lastMessageAt || a.createdAt || '') ? 1 : -1));
                 setConversations(list);
+                // Keep the open conversation in sync with the polled list so new messages appear live.
+                setSelectedConv(prev => (prev ? (list.find(c => c.key === prev.key) || prev) : prev));
             } catch (err) {
                 console.error('Failed to fetch conversations:', err);
             }
@@ -153,19 +149,22 @@ const ChatPage = () => {
         }
     }, [selectedConv?.messages]);
 
+    // Derived during render so the fetch effect only depends on the target uid.
+    const selectedOtherUid = selectedConv?.participants?.find((uid) => uid !== user?.uid) ?? null;
+
     useEffect(() => {
-        if (!selectedConv) { setOtherUserData(null); return; }
-        const otherUid = selectedConv.participants?.find(uid => uid !== user?.uid);
-        if (!otherUid) return;
+        if (!selectedOtherUid) return;
         const fetchUser = async () => {
             try {
                 const users = await api.getUsers();
-                const found = users.find(u => u.uid === otherUid || u.id === otherUid);
-                if (found) setOtherUserData({ uid: otherUid, ...found });
-            } catch {}
+                const found = users.find(u => u.uid === selectedOtherUid || u.id === selectedOtherUid);
+                if (found) setOtherUserData({ uid: selectedOtherUid, ...found });
+            } catch {
+                // lookup failed — participant data fallback is used instead
+            }
         };
         fetchUser();
-    }, [selectedConv?.key]);
+    }, [selectedOtherUid]);
 
     useEffect(() => {
         if (!isAdmin) return;
@@ -182,10 +181,50 @@ const ChatPage = () => {
                     if (!merged.some(m => m.uid === c.uid)) merged.push(c);
                 });
                 setCustomers(merged);
-            } catch {}
+            } catch {
+                // keep whatever list we have if the refresh fails
+            }
         };
         fetchCustomers();
-    }, []);
+    }, [isAdmin]);
+
+    // Declared before the notification effect below so it is not accessed before initialization.
+    const getOtherParticipant = useCallback((conv) => {
+        if (!conv) return null;
+        const otherUid = conv.participants?.find(uid => uid !== user?.uid);
+        if (conv.participantData && otherUid) {
+            const data = conv.participantData[otherUid] || conv.participantData;
+            if (data?.name) {
+                const live = otherUserData?.uid === otherUid ? otherUserData : null;
+                return {
+                    name: data.name,
+                    role: data.role || '',
+                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
+                };
+            }
+        }
+        if (Array.isArray(conv.participantData)) {
+            const found = conv.participantData.find(p => p.uid === otherUid);
+            if (found) {
+                const live = otherUserData?.uid === otherUid ? otherUserData : null;
+                return {
+                    name: found.name,
+                    role: found.role || '',
+                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
+                };
+            }
+        }
+        if (otherUserData?.uid === otherUid && otherUserData?.name) {
+            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
+        }
+        if (conv.messages?.length > 0) {
+            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
+            if (otherMsg?.senderName) {
+                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
+            }
+        }
+        return null;
+    }, [user?.uid, otherUserData]);
 
     useEffect(() => {
         if (!user?.uid || conversations.length === 0) return;
@@ -193,7 +232,7 @@ const ChatPage = () => {
             const msgs = conv.messages || [];
             const lastMsg = msgs[msgs.length - 1];
             if (!lastMsg || lastMsg.sender === user?.uid) return;
-            const prevCount = lastMsgCount[conv.key] || 0;
+            const prevCount = lastMsgCountRef.current[conv.key] || 0;
             if (prevCount > 0 && msgs.length > prevCount) {
                 const other = getOtherParticipant(conv);
                 const notif = {
@@ -205,17 +244,17 @@ const ChatPage = () => {
                 };
                 setNotifications(prev => [...prev.slice(-4), notif]);
                 setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== notif.id)), 5000);
-                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch {}
+                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch {
+                    // ignore playback errors (e.g. autoplay blocked)
+                }
             }
         });
-        setLastMsgCount(prev => {
-            const next = {};
-            conversations.forEach(c => { next[c.key] = (c.messages || []).length; });
-            return next;
-        });
-    }, [conversations]);
+        const nextMsgCounts = {};
+        conversations.forEach(c => { nextMsgCounts[c.key] = (c.messages || []).length; });
+        lastMsgCountRef.current = nextMsgCounts;
+    }, [conversations, user?.uid, getOtherParticipant]);
 
-    const markAsRead = async (conv) => {
+    const markAsRead = useCallback(async (conv) => {
         if (!conv || !user?.uid) return;
         const msgs = conv.messages || [];
         let changed = false;
@@ -230,23 +269,15 @@ const ChatPage = () => {
             return m;
         });
         if (changed) {
-            try { await api.updateConversation(conv.key, { messages: updated }); } catch {}
+            try { await api.updateConversation(conv.key, { messages: updated }); } catch {
+                // best-effort: ignore read-receipt sync failures
+            }
         }
-    };
+    }, [user]);
 
     useEffect(() => {
         if (selectedConv) markAsRead(selectedConv);
-    }, [selectedConv?.key, selectedConv?.messages?.length]);
-
-    useEffect(() => {
-        if (selectedConv && conversations.length > 0) {
-            const fresh = conversations.find(c => c.key === selectedConv.key);
-            if (fresh) {
-                setSelectedConv(fresh);
-                markAsRead(fresh);
-            }
-        }
-    }, [conversations]);
+    }, [selectedConv, markAsRead]);
 
     const sendMessage = async () => {
         if (!chatInput.trim() || !selectedConv) return;
@@ -484,15 +515,6 @@ const ChatPage = () => {
         }
     };
 
-    const isGroupMemberBlocked = (conv, uid) => {
-        return (conv.blockedMembers || []).includes(uid);
-    };
-
-    const getAvailableGroupMembers = () => {
-        if (!selectedConv?.isGroup) return [];
-        return customers.filter(c => !selectedConv.participants?.includes(c.uid));
-    };
-
     const uploadMedia = async (file, folder) => {
         const result = await api.uploadFile(file, folder);
         return result.url;
@@ -712,43 +734,6 @@ const ChatPage = () => {
         } catch {
             message.error('Failed to update block status');
         }
-    };
-
-    const getOtherParticipant = (conv) => {
-        if (!conv) return null;
-        const otherUid = conv.participants?.find(uid => uid !== user?.uid);
-        if (conv.participantData && otherUid) {
-            const data = conv.participantData[otherUid] || conv.participantData;
-            if (data?.name) {
-                const live = otherUserData?.uid === otherUid ? otherUserData : null;
-                return {
-                    name: data.name,
-                    role: data.role || '',
-                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
-                };
-            }
-        }
-        if (Array.isArray(conv.participantData)) {
-            const found = conv.participantData.find(p => p.uid === otherUid);
-            if (found) {
-                const live = otherUserData?.uid === otherUid ? otherUserData : null;
-                return {
-                    name: found.name,
-                    role: found.role || '',
-                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
-                };
-            }
-        }
-        if (otherUserData?.uid === otherUid && otherUserData?.name) {
-            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
-        }
-        if (conv.messages?.length > 0) {
-            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
-            if (otherMsg?.senderName) {
-                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
-            }
-        }
-        return null;
     };
 
     const getInitials = (name) => {
