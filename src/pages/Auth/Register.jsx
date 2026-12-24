@@ -571,7 +571,7 @@
 import { useState } from 'react';
 import { Button, Form, Input, Typography, Upload, Progress, Select, message } from 'antd';
 import { UploadOutlined, LoadingOutlined } from '@ant-design/icons';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth, firestore } from '@/config/firebase';
 import { setDoc, doc, serverTimestamp, query, collection, where, getDocs } from 'firebase/firestore';
 import { useNavigate, Link } from 'react-router-dom';
@@ -672,8 +672,18 @@ export default function Register() {
             message.success("Registration successful!");
             navigate("/auth/login");
         } catch (err) {
+            console.error("Registration error:", err);
             message.error(err.code === 'auth/email-already-in-use' ? "Email already exists" : err.message);
-            navigate("/auth/login");
+
+            // Only bounce to login when account creation itself failed. If the
+            // Firestore profile write failed the user is already signed in, so
+            // navigating to /auth/login would redirect them straight back here
+            // with no role attached (every protected page would return 403).
+            if (typeof err.code === "string" && err.code.startsWith("auth/")) {
+                navigate("/auth/login");
+            } else {
+                await signOut(auth);
+            }
         } finally {
             setIsProcessing(false);
         }

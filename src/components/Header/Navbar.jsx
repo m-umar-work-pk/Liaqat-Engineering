@@ -24,9 +24,9 @@ const Navbar = () => {
 
     // Define your sidebar items here or import from MenuItems.jsx
     const menuItems = [
-        { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard', onClick: () => navigate('/dashboard') },
-        { key: '/dashboard/projects', icon: <ProjectOutlined />, label: 'Projects', onClick: () => navigate('/dashboard/projects') },
-        { key: '/dashboard/orders', icon: <ShoppingCartOutlined />, label: 'Orders', onClick: () => navigate('/dashboard/orders') },
+        { key: '/dashboard/home', icon: <DashboardOutlined />, label: 'Dashboard', onClick: () => navigate('/dashboard/home') },
+        { key: '/dashboard/projects/all', icon: <ProjectOutlined />, label: 'Projects', onClick: () => navigate('/dashboard/projects/all') },
+        { key: '/dashboard/orders/all', icon: <ShoppingCartOutlined />, label: 'Orders', onClick: () => navigate('/dashboard/orders/all') },
     ];
 
     const profileMenuItems = [

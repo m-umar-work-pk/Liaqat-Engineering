@@ -500,6 +500,13 @@ const AddProject = () => {
   };
 
   const onFinish = async (values) => {
+    // Firestore rejects `undefined` field values, so a missing customer must
+    // be caught here instead of failing inside addDoc with a generic error.
+    if (!selectedCustomer) {
+      message.error("Please select a customer");
+      return;
+    }
+
     setLoading(true);
     
     // Denormalization: Map selected IDs to objects containing {id, name}
@@ -511,11 +518,11 @@ const AddProject = () => {
     try {
       await addDoc(collection(firestore, "projects"), {
         projectName: values.projectName,
-        customerId: selectedCustomer?.id,
-        customerName: values.customerName,
-        customerPhone: values.customerPhone,
-        customerCNIC: values.customerCNIC,
-        customerAddress: values.customerAddress,
+        customerId: selectedCustomer.id,
+        customerName: values.customerName ?? "",
+        customerPhone: values.customerPhone ?? "",
+        customerCNIC: values.customerCNIC ?? "",
+        customerAddress: values.customerAddress ?? "",
         workers: workersData, // Stored as array of objects: [{id, name}, ...]
         cost,
         expense,

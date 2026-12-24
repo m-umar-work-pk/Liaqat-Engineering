@@ -29,7 +29,7 @@ const AddCustomerTask = () => {
 
             message.success("Project/Task added successfully!");
             form.resetFields();
-            navigate('/dashboard/customer/my-projects');
+            navigate('/dashboard/projects/all');
         } catch (error) {
             console.error("Firestore Error:", error);
             message.error("Failed to add task.");

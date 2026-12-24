@@ -1,4 +1,4 @@
-import { Layout, Typography, Row, Col, Space, Card, Form, Input, Button } from 'antd';
+import { Layout, Typography, Row, Col, Space, Card, Form, Input, Button, App } from 'antd';
 import { PhoneOutlined, EnvironmentOutlined, MailOutlined, ClockCircleOutlined, SendOutlined } from '@ant-design/icons';
 
 const { Content } = Layout;
@@ -16,10 +16,12 @@ const CONTACT_INFO = [
 
 const Hero = () => {
     const [form] = Form.useForm();
+    const { message } = App.useApp();
 
     const onFinish = (values) => {
         // TODO: Integrate Firebase addDoc(collection(db, "inquiries"), values)
         console.log('Submission:', values);
+        message.success("Thanks! Your message has been received — we'll get back to you shortly.");
         form.resetFields();
     };
 

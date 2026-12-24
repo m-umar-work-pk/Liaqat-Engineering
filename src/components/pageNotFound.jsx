@@ -7,14 +7,14 @@ const { Title, Paragraph } = Typography;
 
 const PageNotFound = () => {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, userData } = useAuth();
 
     // Dynamically determine the home route based on user status
     const getDashboardPath = () => {
         if (!user) return '/'; // Public home
-        if (user.role === 'admin') return '/dashboard/admin';
-        if (user.role === 'worker') return '/dashboard/worker';
-        return '/dashboard'; // Default dashboard
+        // `role` lives on the Firestore profile (userData), not on the Firebase user
+        if (userData?.role === 'Admin') return '/dashboard/dashboard';
+        return '/dashboard/home';
     };
 
     return (

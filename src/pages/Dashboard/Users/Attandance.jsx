@@ -1,21 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Layout, Typography, Card, Table, Tag, Button, message, Radio } from 'antd';
 import { FileTextOutlined, BarChartOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { collection, getDocs } from 'firebase/firestore';
+import { firestore } from '@/config/firebase';
 
 const { Content } = Layout;
 const { Title, Text } = Typography;
-
-// Read once from localStorage (avoids a setState-in-effect round trip)
-const readUsers = () => {
-    try {
-        const stored = localStorage.getItem('workshop_users');
-        if (!stored) return [];
-        return JSON.parse(stored).filter(u => u.role !== 'Client' && u.status === 'Active');
-    } catch {
-        return [];
-    }
-};
 
 const readAttendance = () => {
     try {
@@ -30,8 +21,50 @@ const UserAttendance = () => {
     const [viewMode, setViewMode] = useState('daily');
     const [selectedDate] = useState(dayjs().format('DD-MMM-YYYY'));
     const [selectedMonth] = useState(dayjs().format('MMM-YYYY'));
-    const [employees] = useState(readUsers);
+    const [employees, setEmployees] = useState([]);
+    const [loadingEmployees, setLoadingEmployees] = useState(true);
     const [attendanceRecords, setAttendanceRecords] = useState(readAttendance);
+
+    // Employees live in Firestore — there is no localStorage user list to read.
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadEmployees = async () => {
+            try {
+                const snap = await getDocs(collection(firestore, 'users'));
+                if (cancelled) return;
+
+                const list = snap.docs.map((d) => {
+                    const data = d.data();
+                    return {
+                        key: d.id,
+                        id: data.cnic || d.id.slice(0, 6).toUpperCase(),
+                        name: data.fullName || data.name || 'Unknown',
+                        role: data.role || '',
+                        status: data.status || '',
+                    };
+                });
+
+                setEmployees(
+                    list.filter((u) => {
+                        const role = String(u.role).toLowerCase();
+                        const status = String(u.status).toLowerCase();
+                        const isStaff = !['client', 'customer'].includes(role);
+                        const isActive = !status || status === 'active';
+                        return isStaff && isActive;
+                    })
+                );
+            } catch (error) {
+                console.error('Failed to load employees:', error);
+                message.error('Could not load employees');
+            } finally {
+                if (!cancelled) setLoadingEmployees(false);
+            }
+        };
+
+        loadEmployees();
+        return () => { cancelled = true; };
+    }, []);
 
     const getMinutesWorked = (checkIn, checkOut) => {
         if (!checkIn || !checkOut) return 0;
@@ -107,6 +140,7 @@ const UserAttendance = () => {
                 </div>
                 <Card bordered={false} bodyStyle={{ padding: 0 }}>
                     <Table
+                        loading={loadingEmployees}
                         columns={viewMode === 'daily' ? dailyColumns : monthlyColumns}
                         dataSource={viewMode === 'daily' ? dailyDataSource : monthlyDataSource}
                         rowKey="key"

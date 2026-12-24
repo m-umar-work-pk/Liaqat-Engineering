@@ -20,7 +20,6 @@ import {
   collection,
   onSnapshot,
   query,
-  where,
 } from "firebase/firestore";
 import { firestore } from "@/config/firebase";
 
@@ -81,32 +80,46 @@ const Hero = () => {
 
         setRecentProjects(projects.slice(0, 4));
         setLoading(false);
+      },
+      // If the listener fails (permission denied / failed precondition) the
+      // page must not stay on the spinner forever.
+      (error) => {
+        console.error("Projects listener failed:", error);
+        setLoading(false);
       }
     );
 
     // Workers listener
-    const workerQuery = query(
-      collection(firestore, "users"),
-      where("role", "==", "worker")
+    // Roles/status are stored inconsistently ("Worker"/"worker", "active"/"Active"),
+    // so filter case-insensitively instead of relying on an exact `where` match.
+    const workerQuery = query(collection(firestore, "users"));
+
+    const unsubWorkers = onSnapshot(
+      workerQuery,
+      (snapshot) => {
+        const workers = snapshot.docs
+          .map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }))
+          .filter(
+            (w) => String(w.role || "").toLowerCase() === "worker"
+          );
+
+        setStats((prev) => ({
+          ...prev,
+          workerCount: workers.length,
+        }));
+
+        setActiveWorkers(
+          workers.filter((w) => {
+            const status = String(w.status || "").toLowerCase();
+            return status === "active" || status === "on duty" || status === "on-duty";
+          })
+        );
+      },
+      (error) => console.error("Workers listener failed:", error)
     );
-
-    const unsubWorkers = onSnapshot(workerQuery, (snapshot) => {
-      const workers = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      setStats((prev) => ({
-        ...prev,
-        workerCount: workers.length,
-      }));
-
-      setActiveWorkers(
-        workers.filter(
-          (w) => w.status === "Active" || w.status === "On Duty"
-        )
-      );
-    });
 
     return () => {
       unsubProjects();

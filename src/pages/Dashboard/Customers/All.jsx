@@ -153,7 +153,7 @@ const AllCustomer = () => {
                 <Button
                   type="link"
                   onClick={() =>
-                    navigate(`/edit-customer/${record.id}`)
+                    navigate(`/dashboard/customers/edit/${record.id}`)
                   }
                 >
                   Edit
@@ -196,7 +196,7 @@ const AllCustomer = () => {
           <Col xs={24} sm={12} style={{ textAlign: "right" }}>
             <Button
               type="primary"
-              onClick={() => navigate("/add-customer")}
+              onClick={() => navigate("/dashboard/customers/add")}
             >
               + Add Customer
             </Button>

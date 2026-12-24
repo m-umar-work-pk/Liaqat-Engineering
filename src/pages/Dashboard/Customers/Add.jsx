@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   Form,
@@ -9,16 +9,52 @@ import {
   Row,
   Col,
 } from "antd";
-import { addDoc, collection, getDocs, query, where } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { firestore } from "@/config/firebase";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 const { Option } = Select;
 
 const AddCustomer = () => {
+  const { customerId } = useParams();
+  const isEdit = Boolean(customerId);
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(isEdit);
   const [form] = Form.useForm();
   const navigate = useNavigate();
+
+  // Edit mode: prefill the form with the existing customer
+  useEffect(() => {
+    if (!customerId) return;
+
+    const loadCustomer = async () => {
+      try {
+        const snap = await getDoc(doc(firestore, "customers", customerId));
+        if (snap.exists()) {
+          form.setFieldsValue(snap.data());
+        } else {
+          message.error("Customer not found");
+          navigate("/dashboard/customers/all");
+        }
+      } catch (error) {
+        console.error(error);
+        message.error("Failed to load customer");
+      } finally {
+        setFetching(false);
+      }
+    };
+
+    loadCustomer();
+  }, [customerId, form, navigate]);
 
   const checkCNICExists = async (cnic) => {
     const q = query(
@@ -27,7 +63,8 @@ const AddCustomer = () => {
     );
 
     const snap = await getDocs(q);
-    return !snap.empty;
+    // Editing: the customer's own CNIC obviously already exists
+    return snap.docs.some((d) => d.id !== customerId);
   };
 
   // 🔥 DIGITS ONLY FUNCTION
@@ -53,17 +90,29 @@ const AddCustomer = () => {
         return;
       }
 
-      await addDoc(collection(firestore, "customers"), {
+      const payload = {
         name: values.name,
         cnic: values.cnic,
         phone: values.phone,
         address: values.address,
         type: values.type || "Local",
         email: values.email || "",
-        createdAt: new Date().toISOString(),
-      });
+      };
 
-      message.success("Customer added successfully");
+      if (isEdit) {
+        await updateDoc(doc(firestore, "customers", customerId), {
+          ...payload,
+          updatedAt: new Date().toISOString(),
+        });
+        message.success("Customer updated successfully");
+      } else {
+        await addDoc(collection(firestore, "customers"), {
+          ...payload,
+          createdAt: new Date().toISOString(),
+        });
+        message.success("Customer added successfully");
+      }
+
       form.resetFields();
       navigate("/dashboard/customers/all");
     } catch (error) {
@@ -77,7 +126,7 @@ const AddCustomer = () => {
   return (
     <Row justify="center">
       <Col xs={24} md={14} lg={10}>
-        <Card title="Add Customer">
+        <Card title={isEdit ? "Edit Customer" : "Add Customer"}>
           <Form
             form={form}
             layout="vertical"
@@ -148,8 +197,13 @@ const AddCustomer = () => {
               <Input />
             </Form.Item>
 
-            <Button type="primary" htmlType="submit" loading={loading} block>
-              Save Customer
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={loading || fetching}
+              block
+            >
+              {isEdit ? "Update Customer" : "Save Customer"}
             </Button>
           </Form>
         </Card>

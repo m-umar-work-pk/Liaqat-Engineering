@@ -34,7 +34,7 @@ const AddOrder = () => {
 
         localStorage.setItem('workshop_orders', JSON.stringify([...existingOrders, newOrder]));
         message.success("Order successfully commissioned.");
-        navigate('/dashboard/orders');
+        navigate('/dashboard/orders/all');
     };
 
     return (

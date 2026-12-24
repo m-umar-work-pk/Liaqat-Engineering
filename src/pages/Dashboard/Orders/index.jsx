@@ -16,6 +16,9 @@ const AdminRoute = ({ children }) => {
 const Orders = () => {
     return (
         <Routes>
+            {/* Bare /dashboard/orders → land on the list instead of the 404 route */}
+            <Route path='' element={<Navigate to="all" replace />} />
+
             <Route path='all' element={<All />} />
             
             {/* Admin-only protected route */}

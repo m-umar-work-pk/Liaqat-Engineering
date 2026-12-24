@@ -52,9 +52,9 @@ const AdminRoute = ({ children }) => {
     );
   }
 
-  // Only Admin can access Add Project page
+  // Only Admin can access Add Customer page
   if (role !== "Admin") {
-    return <Navigate to="/dashboard/projects/all" replace />;
+    return <Navigate to="/dashboard/customers/all" replace />;
   }
 
   return children;
@@ -69,6 +69,16 @@ const Customer = () => {
       {/* Admin only */}
       <Route
         path="add"
+        element={
+          <AdminRoute>
+            <Add />
+          </AdminRoute>
+        }
+      />
+
+      {/* Admin only - edit an existing customer */}
+      <Route
+        path="edit/:customerId"
         element={
           <AdminRoute>
             <Add />

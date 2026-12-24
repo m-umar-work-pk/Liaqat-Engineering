@@ -307,7 +307,10 @@ const AllProjects = () => {
     setEditingProject(record);
     form.setFieldsValue({
       ...record,
-      workers: record.workers || [],
+      // Stored as [{id, name}] by Add.jsx — normalize to plain ids for the Select
+      workers: (record.workers || []).map((w) =>
+        w && typeof w === "object" ? w.id : w
+      ),
       deadline: record.deadline ? dayjs(record.deadline, "DD-MMM-YYYY") : null,
     });
     setIsModalVisible(true);
@@ -348,7 +351,21 @@ const AllProjects = () => {
     { 
         title: "Workers", 
         dataIndex: "workers", 
-        render: (ids) => (Array.isArray(ids) ? ids.map(id => workers.find(w => w.id === id)?.name).filter(Boolean).join(", ") : "None") 
+        // Workers are stored as [{id, name}] by the Add page and as plain ids by
+        // older records — handle both so the cell is never blank.
+        render: (workerEntries) => {
+            if (!Array.isArray(workerEntries) || workerEntries.length === 0) return "None";
+            const names = workerEntries
+                .map((entry) => {
+                    const id = entry && typeof entry === "object" ? entry.id : entry;
+                    const known = workers.find((w) => w.id === id);
+                    return entry && typeof entry === "object"
+                        ? (entry.name || known?.name)
+                        : known?.name;
+                })
+                .filter(Boolean);
+            return names.length ? names.join(", ") : "None";
+        }
     },
     { title: "Profit", render: (_, r) => {
         const p = Number(r.cost || 0) - Number(r.expense || 0);

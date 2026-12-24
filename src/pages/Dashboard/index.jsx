@@ -146,7 +146,7 @@ const Dashboard = () => {
 
   const profileMenuItems = [
     { key: "0", label: <strong>{userData?.fullName || "User"}</strong>, disabled: true },
-    { key: "1", label: "Dashboard", icon: <DashboardOutlined />, onClick: () => navigate("/dashboard") },
+    { key: "1", label: "Dashboard", icon: <DashboardOutlined />, onClick: () => navigate("/dashboard/home") },
     { key: "3", label: "Logout", icon: <LogoutOutlined />, danger: true, onClick: handleLogout },
   ];
 

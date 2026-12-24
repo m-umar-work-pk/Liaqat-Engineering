@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Form, Input, Typography, Result } from "antd";
+import { Button, Form, Input, Typography, Result, App } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "@/config/firebase";
@@ -12,6 +12,7 @@ const Reset_Password = () => {
   const [emailSent, setEmailSent] = useState(false);
   const [form] = Form.useForm();
   const navigate = useNavigate();
+  const { message } = App.useApp();
 
   const handleResetRequest = async (values) => {
     const { email } = values;
@@ -21,7 +22,7 @@ const Reset_Password = () => {
       // Firebase triggers a secure email to the address provided
       await sendPasswordResetEmail(auth, email.trim().toLowerCase());
       setEmailSent(true);
-      window.toastify?.("Password reset email sent successfully!", "success");
+      message.success("Password reset email sent successfully!");
     } catch (error) {
       console.error("Reset Error:", error);
 
@@ -33,8 +34,9 @@ const Reset_Password = () => {
         "auth/network-request-failed": "Network error. Please check your connection.",
       };
 
-      const message = errorMessages[error.code] || "Something went wrong. Please try again.";
-      window.toastify?.(message, "error");
+      const errorMessage =
+        errorMessages[error.code] || "Something went wrong. Please try again.";
+      message.error(errorMessage);
     } finally {
       setLoading(false);
     }

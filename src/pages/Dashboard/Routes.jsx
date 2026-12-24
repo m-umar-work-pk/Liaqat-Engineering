@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, Navigate } from 'react-router-dom';
 import PrivateRoute from "@/components/PrivateRoute"; // Ensure this import is correct
 
 // Import Frontend components
@@ -28,7 +28,9 @@ import PageNotFound from '@/components/pageNotFound';
 const AppRoutes = () => {
     return (
         <Routes>
-            {/* Dashboard Home - Open to all logged-in users */}
+            {/* Bare /dashboard → land on Home instead of the catch-all 404 */}
+            <Route index element={<Navigate to="home" replace />} />
+
             <Route path='/home' element={
                 <PrivateRoute allowedRoles={['Admin', 'Worker', 'Customer']}>
                     <Home />
@@ -65,7 +67,7 @@ const AppRoutes = () => {
             } />
 
             <Route path='/orders/*' element={
-                <PrivateRoute allowedRoles={['Admin', 'Customer']}>
+                <PrivateRoute allowedRoles={['Admin', 'Customer', 'Worker']}>
                     <Orders />
                 </PrivateRoute>
             } />

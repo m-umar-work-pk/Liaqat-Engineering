@@ -104,7 +104,7 @@ const Hero = () => {
                     <Paragraph style={{ color: token.colorTextSecondary, maxWidth: '600px', margin: '0 auto 24px' }}>
                         Reach out to coordinate with our plant floor manager regarding your blueprints.
                     </Paragraph>
-                    <Button type="primary" size="large" icon={<ArrowRightOutlined />} onClick={() => navigate('/contact')}>
+                    <Button type="primary" size="large" icon={<ArrowRightOutlined />} onClick={() => navigate('/dashboard/contact')}>
                         Request a Consultation
                     </Button>
                 </div>

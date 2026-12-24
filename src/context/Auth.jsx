@@ -20,10 +20,30 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const userDoc = await getDoc(doc(firestore, "users", user.uid));
-        dispatch({ type: "SET_USER", payload: { user, userData: userDoc.exists() ? userDoc.data() : null } });
-      } else {
+      if (!user) {
+        dispatch({ type: "LOGOUT" });
+        return;
+      }
+
+      try {
+        const userRef = doc(firestore, "users", user.uid);
+        let userDoc = await getDoc(userRef);
+
+        // Registration writes this document right after the account is created,
+        // so the first read can race ahead of the write. Wait briefly for it.
+        for (let attempt = 0; attempt < 4 && !userDoc.exists(); attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          userDoc = await getDoc(userRef);
+        }
+
+        dispatch({
+          type: "SET_USER",
+          payload: { user, userData: userDoc.exists() ? userDoc.data() : null },
+        });
+      } catch (error) {
+        // Never leave `loading: true` — that would pin the app on ScreenLoader
+        // forever if Firestore is unreachable or the read is denied.
+        console.error("Failed to load user profile:", error);
         dispatch({ type: "LOGOUT" });
       }
     });
