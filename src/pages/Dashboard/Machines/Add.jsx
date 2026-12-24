@@ -40,7 +40,7 @@ const AddMachine = () => {
       }
     };
     fetchMachine();
-  }, [machineId]);
+  }, [machineId, form, navigate]);
 
   const handleUpload = async (file) => {
     if (!file.type.startsWith('image/')) {

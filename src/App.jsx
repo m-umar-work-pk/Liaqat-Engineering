@@ -8,7 +8,6 @@ import ScreenLoader from "./components/ScreenLoader";
 
 const App = () => {
   const { loading } = useAuth();
-  console.log (loading)
   return (
     <ConfigProvider
       theme={{
