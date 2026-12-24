@@ -1,7 +1,7 @@
 import { Typography, Button, Result } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { HomeOutlined } from '@ant-design/icons';
-import { useAuth } from '@/context/Auth'; // Importing your Auth context
+import { useAuth } from '@/context/Auth';
 
 const { Title, Paragraph } = Typography;
 
@@ -9,12 +9,10 @@ const PageNotFound = () => {
     const navigate = useNavigate();
     const { user, userData } = useAuth();
 
-    // Dynamically determine the home route based on user status
     const getDashboardPath = () => {
+        // `role` lives on the user profile (userData), not on the auth user
         if (!user) return '/'; // Public home
-        // `role` lives on the Firestore profile (userData), not on the Firebase user
-        if (userData?.role === 'Admin') return '/dashboard/dashboard';
-        return '/dashboard/home';
+        return '/dashboard';
     };
 
     return (
@@ -22,8 +20,8 @@ const PageNotFound = () => {
             className="d-flex align-items-center justify-content-center" 
             style={{ 
                 minHeight: '80vh', 
-                backgroundColor: '#f9f9f9', // Light background for contrast
-                padding: '40px' 
+                backgroundColor: '#f9f9f9',
+                padding: 24
             }}
         >
             <Result
@@ -34,7 +32,7 @@ const PageNotFound = () => {
                     </Title>
                 }
                 subTitle={
-                    <div style={{ maxWidth: '400px', margin: '0 auto' }}>
+                    <div style={{ maxWidth: '400px', width: '100%', margin: '0 auto' }}>
                         <Title level={3}>Oops! Page Not Found.</Title>
                         <Paragraph style={{ color: '#666' }}>
                             Sorry, the page you are looking for does not exist or has been moved. 

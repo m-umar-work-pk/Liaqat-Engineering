@@ -12,15 +12,11 @@ import {
   Space,
   message,
   Modal,
+  Upload,
 } from "antd";
-import {
-  collection,
-  onSnapshot,
-} from "firebase/firestore";
-import { firestore } from "@/config/firebase";
-import { softDeleteFromFirestore } from "@/services/recyclebin";
+import api from "@/config/api";
 import { useNavigate } from "react-router-dom";
-import { ExclamationCircleFilled } from "@ant-design/icons";
+import { ExclamationCircleFilled, UploadOutlined, LoadingOutlined } from "@ant-design/icons";
 import { useAuth } from "@/context/Auth";
 
 const { Text, Title } = Typography;
@@ -32,26 +28,32 @@ const AllCustomer = () => {
   const [searchText, setSearchText] = useState("");
 
   const navigate = useNavigate();
-  const { user, userData, loading } = useAuth();
+  const { userData, loading } = useAuth();
 
   const isAdmin = userData?.role === "Admin";
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(firestore, "customers"), (snapshot) => {
-      const customerList = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      setCustomers(customerList);
-    });
+    const fetchCustomers = async () => {
+      try {
+        const data = await api.getCustomers();
+        setCustomers(data);
+      } catch (error) {
+        console.error(error);
+        message.error("Failed to fetch customers");
+      }
+    };
 
-    return () => unsub();
+    fetchCustomers();
+    const interval = setInterval(fetchCustomers, 5000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleDelete = async (id) => {
     if (!isAdmin) {
       return message.error("Only Admins can delete customers.");
     }
+    const customer = customers.find(c => c._id === id);
 
     confirm({
       title: "Are you sure you want to delete this customer?",
@@ -62,15 +64,55 @@ const AllCustomer = () => {
 
       onOk: async () => {
         try {
-          const customer = customers.find((c) => c.id === id);
-          await softDeleteFromFirestore("customers", id, customer, user?.email || user?.uid);
-          message.success("Customer moved to recycle bin");
+          await api.addToRecycleBin({
+            originalCollection: "customers",
+            originalId: id,
+            data: customer,
+            type: "customer",
+            deletedByName: userData?.name,
+            deletedByEmail: userData?.email,
+          });
+
+          await api.deleteCustomer(id);
+
+          const conversations = await api.getConversations();
+          const customerConversations = conversations.filter(
+            (conv) => conv.participants?.includes(id)
+          );
+
+          for (const conv of customerConversations) {
+            await api.addToRecycleBin({
+              originalCollection: "conversations",
+              originalId: conv._id || conv.id,
+              data: conv,
+              type: "conversation",
+              deletedByName: userData?.name,
+              deletedByEmail: userData?.email,
+            });
+            try { await api.deleteConversation(conv._id || conv.id); } catch {}
+          }
+
+          setCustomers((prev) => prev.filter((c) => c._id !== id));
+          message.success("Customer and conversations moved to recycle bin");
         } catch (error) {
           console.error(error);
           message.error("Failed to delete customer");
         }
       },
     });
+  };
+
+  const handleAvatarUpload = async (customerId, file) => {
+    try {
+      const result = await api.uploadFile(file, 'avatars');
+      await api.updateCustomer(customerId, { avatarUrl: result.url });
+      setCustomers((prev) =>
+        prev.map((c) => (c._id === customerId ? { ...c, avatarUrl: result.url } : c))
+      );
+      message.success("Profile picture uploaded!");
+    } catch (error) {
+      message.error("Upload failed");
+    }
   };
 
   const stats = useMemo(() => {
@@ -87,17 +129,68 @@ const AllCustomer = () => {
 
     return (
       customer?.name?.toLowerCase()?.includes(search) ||
-      customer?.cnic?.includes(search)
+      customer?.email?.toLowerCase()?.includes(search) ||
+      customer?.cnic?.includes(search) ||
+      customer?.phone?.includes(search)
     );
   });
 
   const columns = [
+    {
+      title: "Profile",
+      key: "avatar",
+      width: 160,
+      render: (_, record) => (
+        record.avatarUrl ? (
+          <div style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', border: '2px solid #f0f0f0', flexShrink: 0 }}>
+            <img src={record.avatarUrl} alt={record.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          </div>
+        ) : (
+          <Upload
+            beforeUpload={(file) => { handleAvatarUpload(record._id, file); return false; }}
+            showUploadList={false}
+            accept="image/*"
+            disabled={!isAdmin}
+          >
+            <Button
+              type="dashed"
+              icon={<UploadOutlined />}
+              size="small"
+              disabled={!isAdmin}
+              style={{ fontSize: 12 }}
+            >
+              Upload Profile Image
+            </Button>
+          </Upload>
+        )
+      ),
+    },
     {
       title: "Customer Name",
       dataIndex: "name",
       key: "name",
       render: (text) => <Text strong>{text || "N/A"}</Text>,
     },
+    {
+      title: "Email",
+      dataIndex: "email",
+      key: "email",
+      render: (text) => <Text type="secondary" style={{ fontSize: 13 }}>{text || "N/A"}</Text>,
+    },
+    ...(isAdmin
+      ? [
+          {
+            title: "Password",
+            dataIndex: "plainPassword",
+            key: "plainPassword",
+            render: (text) => (
+              <Text type="secondary" style={{ fontSize: 12, fontFamily: 'monospace' }}>
+                {text || 'N/A'}
+              </Text>
+            ),
+          },
+        ]
+      : []),
     {
       title: "Phone",
       dataIndex: "phone",
@@ -111,7 +204,7 @@ const AllCustomer = () => {
       render: (text) => text || "N/A",
     },
     {
-      title: "Customer Type",
+      title: "Type",
       dataIndex: "type",
       key: "type",
       render: (type) => (
@@ -121,7 +214,9 @@ const AllCustomer = () => {
               ? "green"
               : type === "Local"
               ? "gold"
-              : "red"
+              : type === "Official"
+              ? "red"
+              : "default"
           }
         >
           {type || "N/A"}
@@ -129,7 +224,17 @@ const AllCustomer = () => {
       ),
     },
     {
-      title: "Created Date",
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (status) => (
+        <Tag color={status === "Active" ? "green" : status === "Inactive" ? "red" : "orange"}>
+          {status || "Active"}
+        </Tag>
+      ),
+    },
+    {
+      title: "Created",
       dataIndex: "createdAt",
       key: "createdAt",
       render: (date) =>
@@ -153,7 +258,7 @@ const AllCustomer = () => {
                 <Button
                   type="link"
                   onClick={() =>
-                    navigate(`/dashboard/customers/edit/${record.id}`)
+                    navigate(`/dashboard/customers/edit/${record._id}`)
                   }
                 >
                   Edit
@@ -162,7 +267,7 @@ const AllCustomer = () => {
                 <Button
                   type="link"
                   danger
-                  onClick={() => handleDelete(record.id)}
+                  onClick={() => handleDelete(record._id)}
                 >
                   Delete
                 </Button>
@@ -178,7 +283,7 @@ const AllCustomer = () => {
   }
 
   return (
-    <div style={{ padding: "16px" }}>
+    <div style={{ padding: "16px", maxWidth: '1400px', width: '100%', margin: '0 auto', minHeight: '100vh' }}>
       {/* Header */}
       <Row
         justify="space-between"
@@ -206,42 +311,42 @@ const AllCustomer = () => {
 
       {/* Statistics */}
       <Row gutter={[12, 12]} style={{ marginBottom: 20 }}>
-        <Col xs={12} sm={12} md={6}>
+        <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
               title="Total Customers"
               value={stats.total}
-              valueStyle={{ color: "#1677ff" }}
+              styles={{ content: { color: "#1677ff" } }}
             />
           </Card>
         </Col>
 
-        <Col xs={12} sm={12} md={6}>
+        <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
               title="Regular"
               value={stats.regular}
-              valueStyle={{ color: "#52c41a" }}
+              styles={{ content: { color: "#52c41a" } }}
             />
           </Card>
         </Col>
 
-        <Col xs={12} sm={12} md={6}>
+        <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
               title="Local"
               value={stats.local}
-              valueStyle={{ color: "#d48806" }}
+              styles={{ content: { color: "#d48806" } }}
             />
           </Card>
         </Col>
 
-        <Col xs={12} sm={12} md={6}>
+        <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
               title="Official"
               value={stats.official}
-              valueStyle={{ color: "#cf1322" }}
+              styles={{ content: { color: "#cf1322" } }}
             />
           </Card>
         </Col>
@@ -261,9 +366,9 @@ const AllCustomer = () => {
       </Row>
 
       {/* Table */}
-      <Card bodyStyle={{ padding: 0 }}>
+      <Card styles={{ body: { padding: 0 } }}>
         <Table
-          rowKey="id"
+          rowKey="_id"
           columns={columns}
           dataSource={filteredCustomers}
           scroll={{ x: "max-content" }}

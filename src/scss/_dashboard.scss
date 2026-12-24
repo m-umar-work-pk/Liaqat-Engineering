@@ -1,7 +1,154 @@
-.dashboard {
-    .ant-menu {
-        a {
+.dashboard,
+.layout-dashboard {
+    .ant-layout-sider-dark {
+        .ant-menu-dark,
+        .ant-menu-dark .ant-menu-sub {
+            a,
+            .ant-menu-item a,
+            .ant-menu-submenu-title a {
+                text-decoration: none !important;
+                border-bottom: none !important;
+            }
+        }
+        .ant-menu-item,
+        .ant-menu-submenu-title {
             text-decoration: none !important;
+            border-bottom: none !important;
+            &::after { display: none !important; }
+        }
+        .ant-menu-item-selected {
+            &::after { display: none !important; }
         }
     }
 }
+
+.ant-layout-sider-dark {
+    .ant-menu-dark,
+    .ant-menu-dark .ant-menu-sub {
+        a,
+        .ant-menu-item a,
+        .ant-menu-submenu-title a {
+            text-decoration: none !important;
+            border-bottom: none !important;
+        }
+    }
+    .ant-menu-item,
+    .ant-menu-submenu-title {
+        text-decoration: none !important;
+        border-bottom: none !important;
+        &::after { display: none !important; }
+    }
+}
+
+/* Hide scrollbar */
+.ant-layout-sider::-webkit-scrollbar,
+.ant-layout-sider .ant-menu::-webkit-scrollbar { display: none; }
+.ant-layout-sider,
+.ant-layout-sider .ant-menu { scrollbar-width: none; -ms-overflow-style: none; }
+
+/* ==================== RESPONSIVE UTILITIES ==================== */
+
+/* Mobile: tables scroll horizontally */
+@media (max-width: 768px) {
+    .ant-table-wrapper { overflow-x: auto; }
+    .ant-table { font-size: 13px; }
+    .ant-table-thead > tr > th,
+    .ant-table-tbody > tr > td { padding: 8px 6px !important; }
+
+    /* Cards responsive */
+    .ant-card { border-radius: 10px !important; }
+    .ant-card-head { padding: 0 12px; }
+    .ant-card-body { padding: 12px !important; }
+
+    /* Form items */
+    .ant-form-item { margin-bottom: 12px !important; }
+    .ant-form-item-label > label { font-size: 13px; }
+
+    /* Statistic cards */
+    .ant-statistic-title { font-size: 12px !important; }
+    .ant-statistic-content { font-size: 18px !important; }
+
+    /* Modal responsive */
+    .ant-modal { margin: 12px !important; max-width: calc(100vw - 24px) !important; }
+    .ant-modal-body { padding: 16px !important; }
+}
+
+/* Small mobile */
+@media (max-width: 576px) {
+    .ant-table-thead > tr > th,
+    .ant-table-tbody > tr > td { padding: 6px 4px !important; font-size: 12px; }
+
+    .ant-btn { height: 36px; font-size: 13px; }
+    .ant-input-affix-wrapper,
+    .ant-select-selector,
+    .ant-picker { min-height: 36px; }
+}
+
+/* ==================== PROFESSIONAL CARD STYLES ==================== */
+.card {
+    transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+
+.ant-card-hoverable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ==================== TABLE PROFESSIONAL ==================== */
+.ant-table-wrapper .ant-table {
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+    background: #fafafa !important;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+}
+
+/* ==================== BUTTON PROFESSIONAL ==================== */
+.ant-btn-primary {
+    box-shadow: 0 2px 6px rgba(29, 53, 87, 0.3);
+}
+
+.ant-btn-primary:hover {
+    box-shadow: 0 4px 12px rgba(29, 53, 87, 0.4);
+    transform: translateY(-1px);
+}
+
+/* ==================== FORM PROFESSIONAL ==================== */
+.ant-input:focus,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector {
+    box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.15) !important;
+}
+
+/* ==================== STAT CARDS ==================== */
+.ant-statistic-content-value {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ==================== BADGE / TAG ==================== */
+.ant-tag {
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+/* ==================== FOOTER ==================== */
+.footer-responsive {
+    padding: 12px 16px !important;
+    font-size: 12px;
+}
+
+/* ==================== DRAWER OVERLAY ==================== */
+.ant-drawer-body {
+    background: #001529 !important;
+}
+
+/* ==================== SCROLLBAR CUSTOM ==================== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d9d9d9; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #bfbfbf; }

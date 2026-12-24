@@ -12,19 +12,18 @@ dist
 dist-ssr
 *.local
 
-# Environment files (never commit secrets)
+# Environment variables
 .env
 .env.*
-!.env.sample
-!.env.sample.local
-
-# Firebase / Vercel local artifacts
-.firebase
-.vercel
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+.firebase/
 .idea
 .DS_Store
 *.suo

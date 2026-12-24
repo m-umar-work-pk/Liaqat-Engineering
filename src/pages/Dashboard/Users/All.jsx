@@ -1,430 +1,291 @@
-// import React, { useState, useEffect } from 'react';
-// import { Layout, Typography, Row, Col, Card, Table, Tag, Space, Button, Input, Select, InputNumber, DatePicker, Form, Popconfirm, message, Modal, Empty } from 'antd';
-// import { UserOutlined, SearchOutlined, EditOutlined, DeleteOutlined, PlusOutlined, EyeOutlined, EyeInvisibleOutlined } from '@ant-design/icons';
-// import { useNavigate } from 'react-router-dom';
-// import dayjs from 'dayjs'; 
-// import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-// import { firestore } from '@/config/firebase'; 
+import { useState, useEffect } from 'react';
+import { Typography, Row, Col, Table, Tag, Space, Button, Input, Select, Form, message, Modal, Avatar, Statistic, Card, Drawer, Divider } from 'antd';
+import { UserOutlined, SearchOutlined, EditOutlined, DeleteOutlined, PlusOutlined, TeamOutlined, CustomerServiceOutlined, MailOutlined, PhoneOutlined, IdcardOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
+import api from '@/config/api';
+import { useAuth } from '@/context/Auth';
+import { Grid } from 'antd';
 
-// const { Content } = Layout;
-// const { Title, Paragraph, Text } = Typography;
-// const { TextArea } = Input;
-
-// const AllUsers = () => {
-//     const navigate = useNavigate();
-//     const [form] = Form.useForm();
-    
-//     const [users, setUsers] = useState([]);
-//     const [loading, setLoading] = useState(true);
-//     const [searchText, setSearchText] = useState('');
-//     const [roleFilter, setRoleFilter] = useState('All');
-//     const [visiblePasswords, setVisiblePasswords] = useState({});
-//     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-//     const [editingUser, setEditingUser] = useState(null);
-
-//     const currentLiveStatus = Form.useWatch('status', form);
-//     const currentLiveRole = Form.useWatch('role', form);
-
-//     // Fetch user dataset from Firestore in real-time
-//     useEffect(() => {
-//         const unsub = onSnapshot(collection(firestore, "users"), (snapshot) => {
-//             const usersList = snapshot.docs.map(doc => ({
-//                 key: doc.id,
-//                 ...doc.data()
-//             }));
-//             setUsers(usersList);
-//             setLoading(false);
-//         }, (error) => {
-//             console.error("Firestore error:", error);
-//             message.error("Failed to sync database.");
-//             setLoading(false);
-//         });
-//         return () => unsub();
-//     }, []);
-
-//     const togglePasswordVisibility = (key) => {
-//         setVisiblePasswords(prev => ({ ...prev, [key]: !prev[key] }));
-//     };
-
-//     const handleCnicChange = (e) => {
-//         let value = e.target.value.replace(/\D/g, ''); 
-//         if (value.length > 5 && value.length <= 12) {
-//             value = `${value.slice(0, 5)}-${value.slice(5)}`;
-//         } else if (value.length > 12) {
-//             value = `${value.slice(0, 5)}-${value.slice(5, 12)}-${value.slice(12, 13)}`;
-//         }
-//         form.setFieldsValue({ cnic: value });
-//     };
-
-//     const showEditModal = (record) => {
-//         setEditingUser(record);
-//         setIsEditModalOpen(true);
-//         form.setFieldsValue({
-//             ...record,
-//             startDate: record.startDate ? dayjs(record.startDate, 'DD-MMM-YYYY') : null,
-//             endDate: record.endDate ? dayjs(record.endDate, 'DD-MMM-YYYY') : null,
-//         });
-//     };
-
-//     const handleEditSave = async () => {
-//         try {
-//             const values = await form.validateFields();
-//             const userRef = doc(firestore, "users", editingUser.key);
-            
-//             await updateDoc(userRef, {
-//                 ...values,
-//                 startDate: values.startDate?.format('DD-MMM-YYYY'),
-//                 endDate: values.endDate?.format('DD-MMM-YYYY') || null,
-//                 salary: values.role === 'Client' || values.role === 'Admin' ? 0 : (parseFloat(values.salary) || 0),
-//             });
-
-//             message.success('User profile registry configurations successfully updated.');
-//             setIsEditModalOpen(false);
-//             setEditingUser(null);
-//         } catch (error) {
-//             console.error("Update failed:", error);
-//             message.error("Update failed.");
-//         }
-//     };
-
-//     const handleDelete = async (key, name) => {
-//         try {
-//             await deleteDoc(doc(firestore, "users", key));
-//             message.success(`Profile for "${name}" successfully dropped from records.`);
-//         } catch (error) {
-//             console.error("Deletion failure:", error);
-//             message.error("Failed to execute row data erasure.");
-//         }
-//     };
-
-//     const columns = [
-//         {
-//             title: 'User ID',
-//             dataIndex: 'key',
-//             key: 'id',
-//             width: 120,
-//             render: (id) => <Tag color="blue" style={{ fontWeight: 'bold' }}>{id.slice(-6).toUpperCase()}</Tag>
-//         },
-//         {
-//             title: 'Personal Identity',
-//             key: 'identity',
-//             width: 240,
-//             render: (_, record) => {
-//                 const isPasswordRevealed = visiblePasswords[record.key];
-//                 return (
-//                     <Space direction="vertical" size={2}>
-//                         <Text strong>{record.fullName || 'N/A'}</Text>
-//                         <Text type="secondary" style={{ fontSize: '12px' }}>
-//                             <strong>CNIC:</strong> {record.cnic || '—'}
-//                         </Text>
-//                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-//                             <Text type="warning" style={{ fontSize: '12px' }}>
-//                                 <strong>Password:</strong> {isPasswordRevealed ? <code>{record.password}</code> : '••••••'}
-//                             </Text>
-//                             <Button 
-//                                 type="text" size="small" style={{ padding: 0 }}
-//                                 icon={isPasswordRevealed ? <EyeInvisibleOutlined /> : <EyeOutlined />} 
-//                                 onClick={() => togglePasswordVisibility(record.key)}
-//                             />
-//                         </div>
-//                     </Space>
-//                 );
-//             }
-//         },
-//         { title: 'Phone Number', dataIndex: 'phone', key: 'phone', width: 140 },
-//         {
-//             title: 'Role / Designation',
-//             dataIndex: 'role',
-//             key: 'role',
-//             width: 165,
-//             render: (role) => {
-//                 const colors = { 'Plant Manager': 'cyan', 'Mechanical Engineer': 'geekblue', 'Client': 'green', 'Admin': 'red' };
-//                 return <Tag color={colors[role] || 'default'}>{role || 'Client'}</Tag>;
-//             }
-//         },
-//         {
-//             title: 'Job Status',
-//             dataIndex: 'status',
-//             key: 'status',
-//             width: 130,
-//             render: (status) => {
-//                 const colors = { 'Active': 'green', 'On Leave': 'orange', 'Resigned': 'volcano', 'Fired': 'red' };
-//                 return <Tag color={colors[status] || 'green'} style={{ borderRadius: '12px' }}>{status || 'Active'}</Tag>;
-//             }
-//         },
-//         {
-//             title: 'Start / Leave Start',
-//             dataIndex: 'startDate',
-//             key: 'startDate',
-//             width: 155,
-//             render: (text, record) => {
-//                 const prefix = record.status === 'On Leave' ? 'Leave: ' : 'Joined: ';
-//                 return text ? <Text size="small"><span style={{ opacity: 0.5 }}>{prefix}</span>{text}</Text> : <Text type="secondary">—</Text>;
-//             }
-//         },
-//         {
-//             title: 'End / Return / Exit',
-//             dataIndex: 'endDate',
-//             key: 'endDate',
-//             width: 155,
-//             render: (text, record) => {
-//                 if (record.status === 'Active' || !text) return <Text type="secondary">—</Text>;
-//                 const prefix = record.status === 'On Leave' ? 'Return: ' : 'Exit: ';
-//                 return <Text type="danger"><span style={{ opacity: 0.6 }}>{prefix}</span>{text}</Text>;
-//             }
-//         },
-//         {
-//             title: 'Salary Structure',
-//             dataIndex: 'salary',
-//             key: 'salary',
-//             width: 140,
-//             render: (val, record) => record.role === 'Client' || record.role === 'Admin' ? <Text type="secondary">N/A</Text> : <Text code>Rs. {Number(val || 0).toLocaleString()}</Text>
-//         },
-//         {
-//             title: 'Address',
-//             dataIndex: 'address',
-//             key: 'address',
-//             width: 200,
-//             ellipsis: true,
-//             render: (text) => text ? <Text title={text}>{text}</Text> : <Text type="secondary">—</Text>
-//         },
-//         {
-//             title: 'Actions',
-//             key: 'actions',
-//             width: 120,
-//             fixed: 'right', 
-//             align: 'center',
-//             render: (_, record) => (
-//                 <Space size="middle">
-//                     <Button type="text" icon={<EditOutlined style={{ color: '#1890ff' }} />} onClick={() => showEditModal(record)} />
-//                     <Popconfirm
-//                         title="Delete User Record?"
-//                         description={`Are you sure you want to erase ${record.name}?`}
-//                         onConfirm={() => handleDelete(record.key, record.name)}
-//                         okButtonProps={{ danger: true }}
-//                     >
-//                         <Button type="text" danger icon={<DeleteOutlined />} />
-//                     </Popconfirm>
-//                 </Space>
-//             )
-//         }
-//     ];
-
-//     const filteredUsers = users.filter(user => {
-//         const query = searchText.toLowerCase();
-//         return (
-//             (user.name?.toLowerCase().includes(query) || user.cnic?.includes(query) || user.phone?.includes(query)) &&
-//             (roleFilter === 'All' || user.role === roleFilter)
-//         );
-//     });
-
-//     return (
-//         <Layout style={{ minHeight: '100vh', backgroundColor: '#f0f2f5' }}>
-//             <Content style={{ padding: '40px 24px', maxWidth: '1600px', width: '100%', margin: '0 auto' }}>
-//                 <div style={{ marginBottom: '24px' }}>
-//                     <Row align="middle" justify="space-between" gutter={[16, 16]}>
-//                         <Col xs={24} sm={16}>
-//                             <Space align="center" size="middle">
-//                                 <div style={{ backgroundColor: '#001529', padding: '12px', borderRadius: '8px', display: 'flex' }}>
-//                                     <UserOutlined style={{ fontSize: '24px', color: '#fff' }} />
-//                                 </div>
-//                                 <div>
-//                                     <Title level={2} style={{ margin: 0 }}>System User Directory</Title>
-//                                     <Paragraph type="secondary" style={{ margin: 0 }}>Review personnel setups, execute live parameter updates, or safely erase access data profiles.</Paragraph>
-//                                 </div>
-//                             </Space>
-//                         </Col>
-//                         <Col xs={24} sm={8} style={{ textAlign: 'right' }}>
-//                             <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => navigate('/dashboard/users/add')} block>
-//                                 Add New User
-//                             </Button>
-//                         </Col>
-//                     </Row>
-//                 </div>
-
-//                 <Card bordered={false} style={{ marginBottom: '24px', borderRadius: '12px', boxShadow: '0 4px 14px rgba(0,0,0,0.02)' }}>
-//                     <Row gutter={[16, 16]} align="middle" justify="space-between">
-//                         <Col xs={24} md={12} lg={8}>
-//                             <Input 
-//                                 placeholder="Search by name, CNIC, phone, or address..." 
-//                                 prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} 
-//                                 size="large"
-//                                 value={searchText}
-//                                 onChange={(e) => setSearchText(e.target.value)}
-//                                 allowClear
-//                             />
-//                         </Col>
-//                         <Col xs={24} md={12} lg={6}>
-//                             <Select 
-//                                 value={roleFilter}
-//                                 style={{ width: '100%' }} 
-//                                 size="large"
-//                                 onChange={(value) => setRoleFilter(value)}
-//                                 options={[
-//                                     { value: 'All', label: 'All Operations Roles' },
-//                                     { value: 'Admin', label: 'Administrators' },
-//                                     // { value: 'Client', label: 'Clients' },
-//                                     { value: 'Plant Manager', label: 'Plant Floor Managers' },
-//                                     { value: 'Mechanical Engineer', label: 'Workshop Mechanical Engineers' }
-//                                 ]}
-//                             />
-//                         </Col>
-//                     </Row>
-//                 </Card>
-
-//                 <Card bordered={false} styles={{ body: { padding: 0 } }} style={{ borderRadius: '12px', overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.02)' }}>
-//                     <Table
-//                         columns={columns}
-//                         dataSource={filteredUsers}
-//                         loading={loading}
-//                         pagination={{ defaultPageSize: 10, showSizeChanger: true }}
-//                         scroll={{ x: 1450 }}
-//                     />
-//                 </Card>
-//             </Content>
-
-//             <Modal
-//                 title={`Modify User Parameters — ${editingUser?.key?.slice(-6).toUpperCase() || ''}`}
-//                 open={isEditModalOpen}
-//                 onOk={handleEditSave}
-//                 onCancel={() => { setIsEditModalOpen(false); setEditingUser(null); }}
-//                 width={650}
-//                 centered
-//             >
-//                 <Form form={form} layout="vertical" style={{ marginTop: '20px' }}>
-//                     <Row gutter={16}>
-//                         <Col span={12}>
-//                             <Form.Item label="Full Name" name="name" rules={[{ required: true }]}>
-//                                 <Input size="large" />
-//                             </Form.Item>
-//                         </Col>
-//                         <Col span={12}>
-//                             <Form.Item label="CNIC Number" name="cnic" rules={[{ required: true }]}>
-//                                 <Input size="large" onChange={handleCnicChange} maxLength={15} />
-//                             </Form.Item>
-//                         </Col>
-//                     </Row>
-//                     <Row gutter={16}>
-//                         <Col span={12}>
-//                             <Form.Item label="Phone" name="phone" rules={[{ required: true }]}>
-//                                 <Input size="large" />
-//                             </Form.Item>
-//                         </Col>
-//                         <Col span={12}>
-//                             <Form.Item label="Role" name="role" rules={[{ required: true }]}>
-//                                 <Select size="large" options={[{ value: 'Admin', label: 'Administrator' }, { value: 'Client', label: 'Client' }, { value: 'Plant Manager', label: 'Plant Manager' }, { value: 'Mechanical Engineer', label: 'Mechanical Engineer' }]} />
-//                             </Form.Item>
-//                         </Col>
-//                     </Row>
-//                     <Row gutter={16}>
-//                         <Col span={24}>
-//                             <Form.Item label="Security Password" name="password" rules={[{ required: true, min: 5 }]}>
-//                                 <Input.Password size="large" />
-//                             </Form.Item>
-//                         </Col>
-//                     </Row>
-//                     <Row gutter={16}>
-//                         <Col span={12}>
-//                             <Form.Item label="Status" name="status" rules={[{ required: true }]}>
-//                                 <Select size="large" options={[{ value: 'Active', label: 'Active' }, { value: 'On Leave', label: 'On Leave' }, { value: 'Resigned', label: 'Resigned' }, { value: 'Fired', label: 'Fired' }]} />
-//                             </Form.Item>
-//                         </Col>
-//                         <Col span={12}>
-//                             <Form.Item label="Start Date" name="startDate" rules={[{ required: true }]}>
-//                                 <DatePicker size="large" style={{ width: '100%' }} format="DD-MMM-YYYY" />
-//                             </Form.Item>
-//                         </Col>
-//                     </Row>
-//                     {currentLiveStatus !== 'Active' && (
-//                         <Row gutter={16}>
-//                             <Col span={24}>
-//                                 <Form.Item label={currentLiveStatus === 'On Leave' ? "Return Date" : "Exit Date"} name="endDate" rules={[{ required: true }]}>
-//                                     <DatePicker size="large" style={{ width: '100%' }} format="DD-MMM-YYYY" />
-//                                 </Form.Item>
-//                             </Col>
-//                         </Row>
-//                     )}
-//                     {currentLiveRole !== 'Client' && currentLiveRole !== 'Admin' && (
-//                         <Row gutter={16}>
-//                             <Col span={24}>
-//                                 <Form.Item label="Salary (PKR)" name="salary" rules={[{ required: true }]}>
-//                                     <InputNumber size="large" style={{ width: '100%' }} min={0} formatter={v => `Rs. ${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} parser={v => v.replace(/Rs\.\s?|(,*)/g, '')} />
-//                                 </Form.Item>
-//                             </Col>
-//                         </Row>
-//                     )}
-//                     <Row gutter={16}>
-//                         <Col span={24}>
-//                             <Form.Item label="Address" name="address">
-//                                 <TextArea rows={3} />
-//                             </Form.Item>
-//                         </Col>
-//                     </Row>
-//                 </Form>
-//             </Modal>
-//         </Layout>
-//     );
-// };
-
-// export default AllUsers;
-import { useEffect, useState } from 'react';
-import { Layout, Table, Card, Avatar, Typography, message } from 'antd';
-import { collection, getDocs } from "firebase/firestore";
-import { firestore } from "@/config/firebase";
-
-const { Content } = Layout;
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 const AllUsers = () => {
+  const navigate = useNavigate();
+  const { userData } = useAuth();
+  const [form] = Form.useForm();
+  const [passwordForm] = Form.useForm();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchText, setSearchText] = useState('');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordUser, setPasswordUser] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const screens = Grid.useBreakpoint();
+
+  const isAdmin = userData?.role === 'Admin';
+
+  const fetchUsers = async () => {
+    try {
+      const res = await api.getUsers();
+      const list = Array.isArray(res) ? res : (res.users || res.data || []);
+      const mapped = list.map(u => ({ key: u._id || u.id, ...u }));
+      setUsers(mapped);
+    } catch {
+      message.error("Failed to fetch users.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const querySnapshot = await getDocs(collection(firestore, "users"));
-        const usersList = querySnapshot.docs.map(doc => ({
-          key: doc.id,
-          ...doc.data()
-        }));
-        setUsers(usersList);
-      } catch {
-        message.error("Failed to fetch users");
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchUsers();
+    const interval = setInterval(fetchUsers, 10000);
+    return () => clearInterval(interval);
   }, []);
+
+  const showEditDrawer = (record) => {
+    setEditingUser(record);
+    setEditDrawerOpen(true);
+    form.setFieldsValue({
+      ...record,
+      salary: record.salary || 0,
+    });
+  };
+
+  const handleEditSave = async () => {
+    try {
+      const values = await form.validateFields();
+      await api.updateUser('users', editingUser.key, {
+        name: values.name,
+        email: values.email,
+        phone: values.phone,
+        cnic: values.cnic,
+        address: values.address,
+        role: values.role,
+        status: values.status,
+        salary: values.salary || 0,
+        startDate: values.startDate?.format?.('DD-MMM-YYYY') || values.startDate || null,
+        endDate: values.endDate?.format?.('DD-MMM-YYYY') || values.endDate || null,
+        leaveStart: values.leaveStart?.format?.('DD-MMM-YYYY') || values.leaveStart || null,
+        leaveEnd: values.leaveEnd?.format?.('DD-MMM-YYYY') || values.leaveEnd || null,
+      });
+      message.success("User updated successfully.");
+      setEditDrawerOpen(false);
+      setEditingUser(null);
+    } catch {
+      message.error("Update failed.");
+    }
+  };
+
+  const showPasswordModal = (record) => {
+    setPasswordUser(record);
+    setPasswordModalOpen(true);
+    passwordForm.resetFields();
+  };
+
+  const handlePasswordChange = async () => {
+    try {
+      const values = await passwordForm.validateFields();
+      if (values.newPassword !== values.confirmPassword) {
+        return message.error("Passwords do not match");
+      }
+      await api.updateUser('users', passwordUser.key, {
+        password: values.newPassword,
+      });
+      message.success("Password updated successfully.");
+      setPasswordModalOpen(false);
+      setPasswordUser(null);
+    } catch {
+      message.error("Failed to update password.");
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api.addToRecycleBin({
+        originalCollection: 'users',
+        originalId: deleteTarget.key,
+        data: deleteTarget,
+        type: 'user',
+        deletedByName: userData?.name,
+        deletedByEmail: userData?.email,
+      });
+      await api.deleteUser('users', deleteTarget.key);
+      setUsers(prev => prev.filter(u => u.key !== deleteTarget.key));
+      message.success(`"${deleteTarget.name}" moved to recycle bin.`);
+    } catch {
+      message.error('Failed to delete');
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  const roleColors = { Admin: 'red', Worker: 'cyan', Customer: 'green' };
+  const statusColors = { Active: 'green', Leave: 'orange', Resigned: 'volcano' };
 
   const columns = [
     {
       title: 'Profile',
-      dataIndex: 'avatarUrl',
-      key: 'avatarUrl',
-      render: (url) => <Avatar size={50} src={url} />
+      key: 'avatar',
+      width: 60,
+      render: (_, r) => <Avatar size={38} src={r.avatarUrl} icon={<UserOutlined />} style={{ background: r.avatarUrl ? undefined : '#001529' }} />
     },
-    { title: 'Name', dataIndex: 'name', key: 'name' },
-    { title: 'Email', dataIndex: 'email', key: 'email' },
-    { title: 'Role', dataIndex: 'role', key: 'role' },
-    { title: 'Status', dataIndex: 'status', key: 'status' }
+    { title: 'Name', dataIndex: 'name', key: 'name', width: 150, ellipsis: true },
+    { title: 'Email', dataIndex: 'email', key: 'email', width: 180, ellipsis: true, responsive: ['md'] },
+    { title: 'Phone', dataIndex: 'phone', key: 'phone', width: 120, responsive: ['lg'] },
+    { title: 'Role', dataIndex: 'role', key: 'role', width: 90, render: (r) => <Tag color={roleColors[r]}>{r}</Tag> },
+    { title: 'Status', dataIndex: 'status', key: 'status', width: 90, render: (s) => <Tag color={statusColors[s] || 'default'}>{s}</Tag> },
+    ...(isAdmin ? [
+      { title: 'Salary', dataIndex: 'salary', key: 'salary', width: 110, render: (v, r) => (r.role === 'Admin' || r.role === 'Customer') ? '—' : <Text strong style={{ color: '#52c41a' }}>Rs. {Number(v || 0).toLocaleString()}</Text> },
+      {
+        title: '', key: 'actions', width: 80, fixed: 'right',
+        render: (_, r) => (
+          <Space size={4}>
+            <Button type="text" size="small" icon={<EditOutlined style={{ color: '#1890ff' }} />} onClick={() => showEditDrawer(r)} />
+            <Button type="text" size="small" icon={<SafetyCertificateOutlined style={{ color: '#faad14' }} />} onClick={() => showPasswordModal(r)} title="Change Password" />
+            <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => setDeleteTarget(r)} />
+          </Space>
+        )
+      }
+    ] : []),
   ];
 
+  const filteredUsers = users.filter(user => {
+    const q = searchText.toLowerCase();
+    return (
+      (user.name?.toLowerCase().includes(q) || user.email?.toLowerCase().includes(q) || user.cnic?.includes(q) || user.phone?.includes(q)) &&
+      (roleFilter === 'All' || user.role === roleFilter)
+    );
+  });
+
+  const stats = {
+    total: users.length,
+    workers: users.filter(u => u.role === 'Worker').length,
+    admins: users.filter(u => u.role === 'Admin').length,
+  };
+
   return (
-    <Layout style={{ padding: '24px', background: '#f0f2f5' }}>
-      <Content style={{ maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
-        <Title level={2}>User Directory</Title>
-        {/* Using variant="borderless" to fix the deprecated bordered warning */}
-        <Card variant="borderless" style={{ borderRadius: '12px' }}>
-          <Table 
-            columns={columns} 
-            dataSource={users} 
-            loading={loading} 
-            pagination={{ pageSize: 10 }} 
-          />
+    <div style={{ padding: screens.xs ? 12 : 24, maxWidth: 1400, width: '100%', margin: '0 auto', minHeight: '100vh' }}>
+      <Row justify="space-between" align="middle" gutter={[12, 12]} style={{ marginBottom: 20 }}>
+        <Col xs={24} sm={12}>
+          <Title level={screens.xs ? 4 : 3} style={{ margin: 0 }}>All Users</Title>
+          <Text type="secondary" style={{ fontSize: 12 }}>Manage users, roles, and salaries</Text>
+        </Col>
+        <Col xs={24} sm={12} style={{ textAlign: screens.xs ? 'left' : 'right' }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/dashboard/users/add')}>Add User</Button>
+        </Col>
+      </Row>
+
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={12} sm={8}>
+          <Card size="small" style={{ borderRadius: 8, background: 'linear-gradient(135deg, #1677ff, #0958d9)' }}>
+            <Statistic title={<span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>Total</span>} value={stats.total} styles={{ content: { color: '#fff', fontSize: 22 } }} prefix={<TeamOutlined />} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8}>
+          <Card size="small" style={{ borderRadius: 8, background: 'linear-gradient(135deg, #52c41a, #389e0d)' }}>
+            <Statistic title={<span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>Workers</span>} value={stats.workers} styles={{ content: { color: '#fff', fontSize: 22 } }} prefix={<CustomerServiceOutlined />} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8}>
+          <Card size="small" style={{ borderRadius: 8, background: 'linear-gradient(135deg, #ff4d4f, #cf1322)' }}>
+            <Statistic title={<span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>Admins</span>} value={stats.admins} styles={{ content: { color: '#fff', fontSize: 22 } }} prefix={<SafetyCertificateOutlined />} />
+          </Card>
+        </Col>
+      </Row>
+
+      <Card size="small" style={{ marginBottom: 12, borderRadius: 8 }}>
+        <Row gutter={[12, 12]} align="middle">
+          <Col xs={24} md={12}>
+            <Input placeholder="Search name, email, CNIC, phone..." prefix={<SearchOutlined />} value={searchText} onChange={(e) => setSearchText(e.target.value)} allowClear />
+          </Col>
+          <Col xs={24} md={8}>
+            <Select value={roleFilter} onChange={setRoleFilter} style={{ width: '100%' }}
+              options={[{ value: 'All', label: 'All Roles' }, { value: 'Admin', label: 'Admin' }, { value: 'Worker', label: 'Worker' }]} />
+          </Col>
+        </Row>
+      </Card>
+
+      {screens.xs ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {filteredUsers.map(user => (
+            <Card key={user.key} size="small" style={{ borderRadius: 8 }}
+              extra={<Space size={4}>
+                {isAdmin && <Button type="text" size="small" icon={<EditOutlined />} onClick={() => showEditDrawer(user)} />}
+                {isAdmin && <Button type="text" size="small" icon={<SafetyCertificateOutlined style={{ color: '#faad14' }} />} onClick={() => showPasswordModal(user)} />}
+                {isAdmin && <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => setDeleteTarget(user)} />}
+              </Space>}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Avatar size={40} src={user.avatarUrl} icon={<UserOutlined />} style={{ background: user.avatarUrl ? undefined : '#001529' }} />
+                <div style={{ flex: 1 }}>
+                  <Text strong>{user.name}</Text>
+                  <div style={{ fontSize: 12, color: '#999' }}>{user.email}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <Tag color={roleColors[user.role]} style={{ fontSize: 10 }}>{user.role}</Tag>
+                  <Tag color={statusColors[user.status] || 'default'} style={{ fontSize: 10 }}>{user.status}</Tag>
+                  {user.salary > 0 && user.role !== 'Admin' && user.role !== 'Customer' && <div style={{ fontSize: 11, color: '#52c41a' }}>Rs. {Number(user.salary).toLocaleString()}</div>}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card size="small" style={{ borderRadius: 8 }} styles={{ body: { padding: 0 } }}>
+          <Table columns={columns} dataSource={filteredUsers} loading={loading} rowKey="key"
+            pagination={{ pageSize: 10, showTotal: (t) => `${t} users` }} scroll={{ x: 'max-content' }} />
         </Card>
-      </Content>
-    </Layout>
+      )}
+
+      {/* Edit Drawer */}
+      <Drawer title={`Edit User — ${editingUser?.name || ''}`} open={editDrawerOpen} onClose={() => { setEditDrawerOpen(false); setEditingUser(null); }}
+        size={screens.xs ? 'default' : 480} styles={{ body: { paddingBottom: 24 } }}>
+        <Form form={form} layout="vertical" onFinish={handleEditSave}>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}><Form.Item name="name" label="Name" rules={[{ required: true }]}><Input prefix={<UserOutlined />} /></Form.Item></Col>
+            <Col xs={24} sm={12}><Form.Item name="email" label="Email" rules={[{ required: true }]}><Input prefix={<MailOutlined />} /></Form.Item></Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}><Form.Item name="phone" label="Phone"><Input prefix={<PhoneOutlined />} /></Form.Item></Col>
+            <Col xs={24} sm={12}><Form.Item name="cnic" label="CNIC"><Input prefix={<IdcardOutlined />} maxLength={15} /></Form.Item></Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}><Form.Item name="role" label="Role" rules={[{ required: true }]}><Select options={[{ value: 'Admin', label: 'Admin' }, { value: 'Worker', label: 'Worker' }, { value: 'Customer', label: 'Customer' }]} /></Form.Item></Col>
+            <Col xs={24} sm={12}><Form.Item name="status" label="Status"><Select options={[{ value: 'Active', label: 'Active' }, { value: 'Leave', label: 'Leave' }, { value: 'Resigned', label: 'Resigned' }]} /></Form.Item></Col>
+          </Row>
+          <Form.Item name="salary" label="Salary (PKR)"><Input prefix="Rs." min={0} type="number" /></Form.Item>
+          <Form.Item name="address" label="Address"><Input.TextArea rows={2} /></Form.Item>
+          <Divider />
+          <Button type="primary" htmlType="submit" block>Save Changes</Button>
+        </Form>
+      </Drawer>
+
+      {/* Password Modal */}
+      <Modal title={`Change Password — ${passwordUser?.name || ''}`} open={passwordModalOpen} onOk={handlePasswordChange}
+        onCancel={() => { setPasswordModalOpen(false); setPasswordUser(null); }} okText="Update Password">
+        <Form form={passwordForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="newPassword" label="New Password" rules={[{ required: true, min: 6, message: 'Min 6 characters' }]}>
+            <Input.Password placeholder="Enter new password" />
+          </Form.Item>
+          <Form.Item name="confirmPassword" label="Confirm Password" dependencies={['newPassword']}
+            rules={[{ required: true }, ({ getFieldValue }) => ({ validator(_, value) {
+              if (!value || getFieldValue('newPassword') === value) return Promise.resolve();
+              return Promise.reject(new Error('Passwords do not match'));
+            }})]}>
+            <Input.Password placeholder="Confirm new password" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Delete Modal */}
+      <Modal title="Confirm Deletion" open={!!deleteTarget} onOk={confirmDelete} onCancel={() => setDeleteTarget(null)}
+        okButtonProps={{ danger: true }} okText="Delete">
+        <p>Delete <strong>{deleteTarget?.name}</strong> permanently?</p>
+      </Modal>
+    </div>
   );
 };
 

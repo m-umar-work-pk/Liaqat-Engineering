@@ -1,58 +1,34 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Spin } from "antd";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, firestore } from "@/config/firebase";
-
+import { useAuth } from '@/context/Auth';
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import All from "./All";
 import Add from "./Add";
+import Edit from "./Edit";
+import PageNotFound from "@/components/pageNotFound";
 
 const AdminRoute = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState(null);
+  const { userData } = useAuth();
 
   useEffect(() => {
-    const fetchUserRole = async () => {
-      try {
-        const currentUser = auth.currentUser;
-
-        if (!currentUser) {
-          setLoading(false);
-          return;
-        }
-
-        const userRef = doc(firestore, "users", currentUser.uid);
-        const userSnap = await getDoc(userRef);
-
-        if (userSnap.exists()) {
-          setRole(userSnap.data().role || "");
-        }
-      } catch (error) {
-        console.error("Error fetching role:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserRole();
-  }, []);
+    if (userData) {
+      setRole(userData.role || "");
+    }
+    setLoading(false);
+  }, [userData]);
 
   if (loading) {
     return (
-      <div
-        style={{
-          height: "70vh",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
+      <div style={{ height: "70vh", display: "flex", justifyContent: "center", alignItems: "center" }}>
         <Spin size="large" />
       </div>
     );
   }
 
-  // Only Admin can access Add Project page
   if (role !== "Admin") {
     return <Navigate to="/dashboard/projects/all" replace />;
   }
@@ -62,38 +38,40 @@ const AdminRoute = ({ children }) => {
 
 const Projects = () => {
   return (
-    <Routes>
-      {/* All users can view projects */}
-      <Route path="all" element={<All />} />
+    <>
+      <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop={true} closeOnClick />
+      
+      <Routes>
+        <Route path="all" element={<All />} />
 
-      {/* Admin only */}
-      <Route
-        path="add"
-        element={
-          <AdminRoute>
-            <Add />
-          </AdminRoute>
-        }
-      />
+        <Route
+          path="add"
+          element={
+            <AdminRoute>
+              <Add />
+            </AdminRoute>
+          }
+        />
 
-      {/* Redirect default route */}
-      <Route path="" element={<Navigate to="all" replace />} />
+        <Route
+          path="edit/:id"
+          element={
+            <AdminRoute>
+              <Edit />
+            </AdminRoute>
+          }
+        />
 
-      {/* 404 */}
-      <Route
-        path="*"
-        element={
-          <div
-            style={{
-              textAlign: "center",
-              padding: "50px",
-            }}
-          >
-            <h1>404 - Page Not Found</h1>
-          </div>
-        }
-      />
-    </Routes>
+        <Route path="" element={<Navigate to="all" replace />} />
+
+        <Route
+          path="*"
+          element={
+            <PageNotFound />
+          }
+        />
+      </Routes>
+    </>
   );
 };
 

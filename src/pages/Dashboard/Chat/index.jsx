@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Typography, Row, Col, Input, Button, message, Modal, Tag, Avatar, Grid, Badge, Dropdown, Spin } from 'antd';
 import { SendOutlined, MessageOutlined, PlusOutlined, UserOutlined, ArrowLeftOutlined, DeleteOutlined, EllipsisOutlined, CheckOutlined, CheckCircleOutlined, StopOutlined, SearchOutlined, PaperClipOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, VideoCameraOutlined, PictureOutlined, TeamOutlined, UsergroupAddOutlined } from '@ant-design/icons';
-import { collection, onSnapshot, doc, addDoc, updateDoc, arrayUnion, query, where, getDocs, deleteDoc, getDoc } from 'firebase/firestore';
-import { firestore } from '@/config/firebase';
-import { supabase, supabaseUrl } from '@/config/supabase';
+import api from '@/config/api';
+
 import { useAuth } from '@/context/Auth';
 import ScreenLoader from '@/components/ScreenLoader';
+import { moveToRecycleBin } from '@/pages/Dashboard/RecycleBin';
 
 const { Title, Text } = Typography;
 
@@ -19,7 +19,7 @@ const VoiceWaveform = ({ isPlaying, isMine, onClick, duration }) => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 1.5, height: 32, flex: 1 }}>
                 {Array.from({ length: bars }).map((_, i) => {
                     const baseHeight = Math.sin(i * 0.5) * 8 + 10;
-                    const animHeight = isPlaying ? Math.sin(i * 0.8) * 10 + 14 : baseHeight;
+                    const animHeight = isPlaying ? Math.sin(Date.now() * 0.01 + i * 0.8) * 10 + 14 : baseHeight;
                     return (
                         <div key={i} style={{
                             width: 3,
@@ -80,7 +80,7 @@ const ChatPage = () => {
     const [sending, setSending] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [showMobileList, setShowMobileList] = useState(true);
-    const [fetchedOtherUser, setFetchedOtherUser] = useState(null);
+    const [otherUserData, setOtherUserData] = useState(null);
     const [customers, setCustomers] = useState([]);
     const [customerModalOpen, setCustomerModalOpen] = useState(false);
     const [customerSearch, setCustomerSearch] = useState('');
@@ -88,6 +88,8 @@ const ChatPage = () => {
     const [groupName, setGroupName] = useState('');
     const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
     const [groupSearch, setGroupSearch] = useState('');
+    const [groupMembersModal, setGroupMembersModal] = useState(false);
+    const [groupBlockedMembers, setGroupBlockedMembers] = useState([]);
     const [uploading, setUploading] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
     const [audioBlob, setAudioBlob] = useState(null);
@@ -95,7 +97,7 @@ const ChatPage = () => {
     const [playingAudio, setPlayingAudio] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
     const [notifications, setNotifications] = useState([]);
-    const lastMsgCountRef = useRef({});
+    const [lastMsgCount, setLastMsgCount] = useState({});
     const chatEndRef = useRef(null);
     const fileInputRef = useRef(null);
     const videoInputRef = useRef(null);
@@ -104,17 +106,116 @@ const ChatPage = () => {
     const audioRef = useRef(null);
     const isAdmin = adminRoles.includes(currentUser?.role);
 
-    // Derived: conversation partner of the currently open chat. Stale fetches
-    // are ignored by comparing uids, so no setState is needed to clear them.
-    const otherUid = selectedConv?.participants?.find(uid => uid !== user?.uid);
-    const otherUserData = fetchedOtherUser?.uid === otherUid ? fetchedOtherUser : null;
+    const userUidRef = useRef(null);
+    const isAdminRef = useRef(false);
+    userUidRef.current = user?.uid;
+    isAdminRef.current = isAdmin;
 
-    // Tracks the conversation currently rendered so the Firestore subscription
-    // below can refresh it without a setState-in-effect.
-    const selectedConvRef = useRef(null);
-    useEffect(() => { selectedConvRef.current = selectedConv; }, [selectedConv]);
+    useEffect(() => {
+        const fetchConversations = async () => {
+            try {
+                let list = await api.getConversations();
+                list = (Array.isArray(list) ? list : []).map(c => ({ ...c, key: c._id || c.id || c.key }));
+                const currentIsAdmin = isAdminRef.current;
+                const currentUid = userUidRef.current;
+                if (!currentIsAdmin) {
+                    list = list.filter(c => c.participants?.includes(currentUid || ''));
+                }
+                list = list.sort((a, b) => ((b.lastMessageAt || b.createdAt || '') > (a.lastMessageAt || a.createdAt || '') ? 1 : -1));
+                setConversations(list);
+            } catch (err) {
+                console.error('Failed to fetch conversations:', err);
+            }
+        };
+        fetchConversations();
+        const interval = setInterval(fetchConversations, 3000);
+        setTimeout(() => setLoading(false), 1000);
+        return () => clearInterval(interval);
+    }, [user?.uid, isAdmin]);
 
-    const markAsRead = useCallback(async (conv) => {
+    const chatContainerRef = useRef(null);
+    const isNearBottomRef = useRef(true);
+
+    useEffect(() => {
+        const container = chatContainerRef.current;
+        if (!container) return;
+        const handleScroll = () => {
+            const { scrollTop, scrollHeight, clientHeight } = container;
+            isNearBottomRef.current = scrollHeight - scrollTop - clientHeight < 100;
+        };
+        container.addEventListener('scroll', handleScroll);
+        return () => container.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    useEffect(() => {
+        if (isNearBottomRef.current && chatEndRef.current) {
+            chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [selectedConv?.messages]);
+
+    useEffect(() => {
+        if (!selectedConv) { setOtherUserData(null); return; }
+        const otherUid = selectedConv.participants?.find(uid => uid !== user?.uid);
+        if (!otherUid) return;
+        const fetchUser = async () => {
+            try {
+                const users = await api.getUsers();
+                const found = users.find(u => u.uid === otherUid || u.id === otherUid);
+                if (found) setOtherUserData({ uid: otherUid, ...found });
+            } catch {}
+        };
+        fetchUser();
+    }, [selectedConv?.key]);
+
+    useEffect(() => {
+        if (!isAdmin) return;
+        const fetchCustomers = async () => {
+            try {
+                const allUsers = await api.getUsers();
+                const fromUsers = allUsers.filter(u => u.role === 'Customer').map(u => ({ uid: u.uid || u.id, ...u }));
+
+                const allCustomers = await api.getCustomers();
+                const fromCustomers = allCustomers.map(c => ({ uid: c.uid || c.id, role: 'Customer', ...c }));
+
+                const merged = [...fromUsers];
+                fromCustomers.forEach(c => {
+                    if (!merged.some(m => m.uid === c.uid)) merged.push(c);
+                });
+                setCustomers(merged);
+            } catch {}
+        };
+        fetchCustomers();
+    }, []);
+
+    useEffect(() => {
+        if (!user?.uid || conversations.length === 0) return;
+        conversations.forEach(conv => {
+            const msgs = conv.messages || [];
+            const lastMsg = msgs[msgs.length - 1];
+            if (!lastMsg || lastMsg.sender === user?.uid) return;
+            const prevCount = lastMsgCount[conv.key] || 0;
+            if (prevCount > 0 && msgs.length > prevCount) {
+                const other = getOtherParticipant(conv);
+                const notif = {
+                    id: Date.now() + Math.random(),
+                    senderName: conv.isGroup ? conv.groupName : (lastMsg.senderName || other?.name || 'Unknown'),
+                    senderAvatar: lastMsg.senderAvatar || other?.avatarUrl || null,
+                    message: lastMsg.message?.slice(0, 60) || '[Media]',
+                    convKey: conv.key,
+                };
+                setNotifications(prev => [...prev.slice(-4), notif]);
+                setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== notif.id)), 5000);
+                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch {}
+            }
+        });
+        setLastMsgCount(prev => {
+            const next = {};
+            conversations.forEach(c => { next[c.key] = (c.messages || []).length; });
+            return next;
+        });
+    }, [conversations]);
+
+    const markAsRead = async (conv) => {
         if (!conv || !user?.uid) return;
         const msgs = conv.messages || [];
         let changed = false;
@@ -129,143 +230,30 @@ const ChatPage = () => {
             return m;
         });
         if (changed) {
-            try { await updateDoc(doc(firestore, 'conversations', conv.key), { messages: updated }); } catch { /* already synced */ }
+            try { await api.updateConversation(conv.key, { messages: updated }); } catch {}
         }
-    }, [user]);
-
-    const getOtherParticipant = useCallback((conv) => {
-        if (!conv) return null;
-        const convOtherUid = conv.participants?.find(uid => uid !== user?.uid);
-        if (conv.participantData && convOtherUid) {
-            const data = conv.participantData[convOtherUid] || conv.participantData;
-            if (data?.name) {
-                const live = otherUserData?.uid === convOtherUid ? otherUserData : null;
-                return {
-                    name: data.name,
-                    role: data.role || '',
-                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
-                };
-            }
-        }
-        if (Array.isArray(conv.participantData)) {
-            const found = conv.participantData.find(p => p.uid === convOtherUid);
-            if (found) {
-                const live = otherUserData?.uid === convOtherUid ? otherUserData : null;
-                return {
-                    name: found.name,
-                    role: found.role || '',
-                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
-                };
-            }
-        }
-        if (otherUserData?.uid === convOtherUid && otherUserData?.name) {
-            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
-        }
-        if (conv.messages?.length > 0) {
-            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
-            if (otherMsg?.senderName) {
-                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
-            }
-        }
-        return null;
-    }, [user, otherUserData]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => setLoading(false), 1000);
-        const q = isAdmin
-            ? collection(firestore, 'conversations')
-            : query(collection(firestore, 'conversations'), where('participants', 'array-contains', user?.uid || ''));
-        const unsub = onSnapshot(q, (snap) => {
-            const list = snap.docs.map(d => ({ key: d.id, ...d.data() }))
-                .sort((a, b) => ((b.lastMessageAt || b.createdAt || '') > (a.lastMessageAt || a.createdAt || '') ? 1 : -1));
-            setConversations(list);
-
-            // Refresh the open conversation straight from the live snapshot
-            // instead of syncing it inside an effect.
-            const prevSel = selectedConvRef.current;
-            if (prevSel) {
-                const fresh = list.find(c => c.key === prevSel.key);
-                if (fresh && fresh !== prevSel) {
-                    setSelectedConv(fresh);
-                    markAsRead(fresh);
-                }
-            }
-
-            clearTimeout(timer);
-            setLoading(false);
-        });
-        return () => { unsub(); clearTimeout(timer); };
-    }, [isAdmin, user?.uid, markAsRead]);
-
-    useEffect(() => {
-        if (chatEndRef.current) {
-            chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
-        }
-    }, [selectedConv?.messages]);
-
-    useEffect(() => {
-        if (!otherUid) return;
-        let cancelled = false;
-        const fetchUser = async () => {
-            try {
-                const snap = await getDoc(doc(firestore, 'users', otherUid));
-                if (!cancelled && snap.exists()) setFetchedOtherUser({ uid: otherUid, ...snap.data() });
-            } catch {
-                // profile unavailable — the header falls back to the stored name
-            }
-        };
-        fetchUser();
-        return () => { cancelled = true; };
-    }, [otherUid]);
-
-    useEffect(() => {
-        if (!isAdmin) return;
-        let cancelled = false;
-        const fetchCustomers = async () => {
-            try {
-                const snap = await getDocs(query(collection(firestore, 'users'), where('role', '==', 'Customer')));
-                const list = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
-                if (!cancelled) setCustomers(list);
-            } catch {
-                // directory unavailable — the customer picker will simply be empty
-            }
-        };
-        fetchCustomers();
-        return () => { cancelled = true; };
-    }, [isAdmin]);
-
-    useEffect(() => {
-        if (!user?.uid || conversations.length === 0) return;
-        conversations.forEach(conv => {
-            const msgs = conv.messages || [];
-            const lastMsg = msgs[msgs.length - 1];
-            if (!lastMsg || lastMsg.sender === user?.uid) return;
-            const prevCount = lastMsgCountRef.current[conv.key] || 0;
-            if (prevCount > 0 && msgs.length > prevCount) {
-                const other = getOtherParticipant(conv);
-                const notif = {
-                    id: Date.now() + Math.random(),
-                    senderName: conv.isGroup ? conv.groupName : (lastMsg.senderName || other?.name || 'Unknown'),
-                    senderAvatar: lastMsg.senderAvatar || other?.avatarUrl || null,
-                    message: lastMsg.message?.slice(0, 60) || '[Media]',
-                    convKey: conv.key,
-                };
-                setNotifications(prev => [...prev.slice(-4), notif]);
-                setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== notif.id)), 5000);
-                try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVggoKMfF9OXWB9lZ+MblRfZn2RnYxoUF1lfZKci2hQXmV9kpyLaE9dZX2Sm4toT15mfZKci2hPXmZ9k5uLaE9eZn2Tm4toT15mfZKci2hPXmZ9').play().catch(() => {}); } catch { /* audio playback unsupported */ }
-            }
-        });
-        const nextCounts = {};
-        conversations.forEach(c => { nextCounts[c.key] = (c.messages || []).length; });
-        lastMsgCountRef.current = nextCounts;
-    }, [conversations, user?.uid, getOtherParticipant]);
+    };
 
     useEffect(() => {
         if (selectedConv) markAsRead(selectedConv);
-    }, [markAsRead, selectedConv]);
+    }, [selectedConv?.key, selectedConv?.messages?.length]);
+
+    useEffect(() => {
+        if (selectedConv && conversations.length > 0) {
+            const fresh = conversations.find(c => c.key === selectedConv.key);
+            if (fresh) {
+                setSelectedConv(fresh);
+                markAsRead(fresh);
+            }
+        }
+    }, [conversations]);
 
     const sendMessage = async () => {
         if (!chatInput.trim() || !selectedConv) return;
+        if (selectedConv.isGroup && (selectedConv.blockedMembers || []).includes(user?.uid)) {
+            message.error("You are blocked in this group");
+            return;
+        }
         if (selectedConv.blocked && !selectedConv.isGroup && !isAdmin) {
             message.error("You are blocked from this conversation");
             return;
@@ -287,8 +275,8 @@ const ChatPage = () => {
             msgObj.url = msgText;
         }
         try {
-            await updateDoc(doc(firestore, 'conversations', selectedConv.key), {
-                messages: arrayUnion(msgObj),
+            await api.sendMessage(selectedConv.key, {
+                message: msgObj,
                 lastMessage: urlMatch ? '[Link]' : msgText.length > 40 ? msgText.slice(0, 40) + '...' : msgText,
                 lastMessageAt: new Date().toISOString(),
                 lastMessageSender: currentUser?.name || 'Unknown',
@@ -303,13 +291,14 @@ const ChatPage = () => {
         if (!newMsg.trim()) return;
         setSending(true);
         try {
-            const adminSnap = await getDocs(query(collection(firestore, 'users'), where('role', 'in', adminRoles)));
-            if (adminSnap.empty) { message.error("No admin found"); setSending(false); return; }
-            const adminDoc = adminSnap.docs[0];
-            const adminData = adminDoc.data();
+            const allUsers = await api.getUsers();
+            const admins = allUsers.filter(u => adminRoles.includes(u.role));
+            if (admins.length === 0) { message.error("No admin found"); setSending(false); return; }
+            const adminDoc = admins[0];
+            const adminId = adminDoc.uid || adminDoc.id;
 
             const existing = conversations.find(c =>
-                c.participants?.includes(user?.uid) && c.participants?.includes(adminDoc.id)
+                c.participants?.includes(user?.uid) && c.participants?.includes(adminId)
             );
             const msgObj = {
                 sender: user?.uid,
@@ -322,24 +311,27 @@ const ChatPage = () => {
             };
             if (existing) {
                 setSelectedConv(existing);
-                await updateDoc(doc(firestore, 'conversations', existing.key), {
-                    messages: arrayUnion(msgObj),
+                await api.sendMessage(existing.key, {
+                    message: msgObj,
                     lastMessage: newMsg.trim(),
                     lastMessageAt: new Date().toISOString(),
+                    lastMessageSender: currentUser?.name || 'Unknown',
                 });
             } else {
-                const convRef = await addDoc(collection(firestore, 'conversations'), {
-                    participants: [user?.uid, adminDoc.id],
+                const convData = {
+                    participants: [user?.uid, adminId],
                     participantData: {
                         [user?.uid]: { name: currentUser?.name, role: currentUser?.role, avatarUrl: currentUser?.avatarUrl || null },
-                        [adminDoc.id]: { name: adminData?.name || 'Admin', role: adminData?.role || 'Admin', avatarUrl: adminData?.avatarUrl || null },
+                        [adminId]: { name: adminDoc?.name || 'Admin', role: adminDoc?.role || 'Admin', avatarUrl: adminDoc?.avatarUrl || null },
                     },
                     lastMessage: newMsg.trim(),
                     lastMessageAt: new Date().toISOString(),
                     messages: [msgObj],
                     createdAt: new Date().toISOString(),
-                });
-                setSelectedConv({ key: convRef.id, messages: [msgObj] });
+                };
+                const result = await api.createConversation(convData);
+                const newKey = result?.key || result?.id || result?._id;
+                setSelectedConv({ key: newKey, ...convData });
             }
             setNewMsg('');
             setModalOpen(false);
@@ -362,7 +354,7 @@ const ChatPage = () => {
             return;
         }
         try {
-            const convRef = await addDoc(collection(firestore, 'conversations'), {
+            const convData = {
                 participants: [user?.uid, customer.uid],
                 participantData: {
                     [user?.uid]: { name: currentUser?.name, role: currentUser?.role, avatarUrl: currentUser?.avatarUrl || null },
@@ -372,11 +364,10 @@ const ChatPage = () => {
                 lastMessageAt: new Date().toISOString(),
                 messages: [],
                 createdAt: new Date().toISOString(),
-            });
-            const newConv = { key: convRef.id, participants: [user?.uid, customer.uid], participantData: {
-                [user?.uid]: { name: currentUser?.name, role: currentUser?.role, avatarUrl: currentUser?.avatarUrl || null },
-                [customer.uid]: { name: customer.name || 'Customer', role: customer.role || 'Customer', avatarUrl: customer.avatarUrl || null },
-            }, messages: [], createdAt: new Date().toISOString() };
+            };
+            const result = await api.createConversation(convData);
+            const newKey = result?.key || result?.id || result?._id;
+            const newConv = { key: newKey, ...convData };
             setSelectedConv(newConv);
             if (isMobile) setShowMobileList(false);
         } catch {
@@ -398,7 +389,7 @@ const ChatPage = () => {
             selectedGroupMembers.forEach(m => {
                 participantData[m.uid] = { name: m.name, role: m.role, avatarUrl: m.avatarUrl || null };
             });
-            await addDoc(collection(firestore, 'conversations'), {
+            await api.createConversation({
                 isGroup: true,
                 groupName: groupName.trim(),
                 groupAdmin: user.uid,
@@ -425,12 +416,86 @@ const ChatPage = () => {
         return c.name?.toLowerCase().includes(groupSearch.toLowerCase()) || c.email?.toLowerCase().includes(groupSearch.toLowerCase());
     });
 
-    const uploadToSupabase = async (file, folder) => {
-        const ext = file.name.split('.').pop();
-        const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error } = await supabase.storage.from('Profile Images').upload(fileName, file);
-        if (error) throw error;
-        return `${supabaseUrl}/storage/v1/object/public/Profile%20Images/${fileName}`;
+    const removeGroupMember = async (memberUid) => {
+        if (!selectedConv?.isGroup || !isAdmin) return;
+        try {
+            const newParticipants = selectedConv.participants.filter(uid => uid !== memberUid);
+            const newParticipantData = { ...selectedConv.participantData };
+            delete newParticipantData[memberUid];
+            const newBlocked = (selectedConv.blockedMembers || []).filter(uid => uid !== memberUid);
+            await api.updateConversation(selectedConv.key, {
+                participants: newParticipants,
+                participantData: newParticipantData,
+                blockedMembers: newBlocked,
+            });
+            message.success('Member removed from group');
+        } catch {
+            message.error('Failed to remove member');
+        }
+    };
+
+    const toggleBlockGroupMember = async (memberUid) => {
+        if (!selectedConv?.isGroup || !isAdmin) return;
+        try {
+            const blocked = selectedConv.blockedMembers || [];
+            const isBlocked = blocked.includes(memberUid);
+            const newBlocked = isBlocked ? blocked.filter(uid => uid !== memberUid) : [...blocked, memberUid];
+            await api.updateConversation(selectedConv.key, {
+                blockedMembers: newBlocked,
+            });
+            message.success(isBlocked ? 'Member unblocked' : 'Member blocked');
+        } catch {
+            message.error('Failed to update block status');
+        }
+    };
+
+    const leaveGroup = async () => {
+        if (!selectedConv?.isGroup) return;
+        try {
+            const newParticipants = selectedConv.participants.filter(uid => uid !== user.uid);
+            const newParticipantData = { ...selectedConv.participantData };
+            delete newParticipantData[user.uid];
+            await api.updateConversation(selectedConv.key, {
+                participants: newParticipants,
+                participantData: newParticipantData,
+            });
+            setSelectedConv(null);
+            message.success('You left the group');
+        } catch {
+            message.error('Failed to leave group');
+        }
+    };
+
+    const addMembersToGroup = async (members) => {
+        if (!selectedConv?.isGroup || !isAdmin) return;
+        try {
+            const newParticipants = [...selectedConv.participants, ...members.map(m => m.uid)];
+            const newParticipantData = { ...selectedConv.participantData };
+            members.forEach(m => {
+                newParticipantData[m.uid] = { name: m.name, role: m.role, avatarUrl: m.avatarUrl || null };
+            });
+            await api.updateConversation(selectedConv.key, {
+                participants: newParticipants,
+                participantData: newParticipantData,
+            });
+            message.success(`${members.length} member(s) added`);
+        } catch {
+            message.error('Failed to add members');
+        }
+    };
+
+    const isGroupMemberBlocked = (conv, uid) => {
+        return (conv.blockedMembers || []).includes(uid);
+    };
+
+    const getAvailableGroupMembers = () => {
+        if (!selectedConv?.isGroup) return [];
+        return customers.filter(c => !selectedConv.participants?.includes(c.uid));
+    };
+
+    const uploadMedia = async (file, folder) => {
+        const result = await api.uploadFile(file, folder);
+        return result.url;
     };
 
     const sendMediaMessage = async (type, url, name) => {
@@ -447,10 +512,11 @@ const ChatPage = () => {
             readBy: [user?.uid],
         };
         try {
-            await updateDoc(doc(firestore, 'conversations', selectedConv.key), {
-                messages: arrayUnion(msgObj),
+            await api.sendMessage(selectedConv.key, {
+                message: msgObj,
                 lastMessage: type === 'text' ? (name || url) : `[${type.charAt(0).toUpperCase() + type.slice(1)}]`,
                 lastMessageAt: new Date().toISOString(),
+                lastMessageSender: currentUser?.name || 'Unknown',
             });
         } catch {
             message.error("Failed to send");
@@ -465,7 +531,7 @@ const ChatPage = () => {
         setUploading(true);
         try {
             const folder = type === 'image' ? 'chat/images' : 'chat/videos';
-            const url = await uploadToSupabase(file, folder);
+            const url = await uploadMedia(file, folder);
             await sendMediaMessage(type, url, file.name);
         } catch (err) {
             message.error("Upload failed: " + (err.message || 'Unknown error'));
@@ -514,11 +580,7 @@ const ChatPage = () => {
                 };
                 a.onerror = () => resolve('0:00');
             });
-            const ext = 'webm';
-            const fileName = `chat/voice/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-            const { error } = await supabase.storage.from('Profile Images').upload(fileName, audioBlob);
-            if (error) throw error;
-            const url = `${supabaseUrl}/storage/v1/object/public/Profile%20Images/${fileName}`;
+            const result = await api.uploadFile(audioBlob, 'chat/voice', 'voice.webm');
             const msgObj = {
                 sender: user?.uid,
                 senderName: currentUser?.name || 'Unknown',
@@ -526,15 +588,16 @@ const ChatPage = () => {
                 senderAvatar: currentUser?.avatarUrl || null,
                 type: 'voice',
                 message: 'Voice message',
-                url,
+                url: result.url,
                 audioDuration: audioDur,
                 timestamp: new Date().toISOString(),
                 readBy: [user?.uid],
             };
-            await updateDoc(doc(firestore, 'conversations', selectedConv.key), {
-                messages: arrayUnion(msgObj),
+            await api.sendMessage(selectedConv.key, {
+                message: msgObj,
                 lastMessage: '[Voice]',
                 lastMessageAt: new Date().toISOString(),
+                lastMessageSender: currentUser?.name || 'Unknown',
             });
             setAudioBlob(null);
             setAudioUrl(null);
@@ -603,10 +666,33 @@ const ChatPage = () => {
     const handleDeleteConversation = async (conv) => {
         if (!isAdmin) return;
         try {
-            await deleteDoc(doc(firestore, 'conversations', conv.key));
-            if (selectedConv?.key === conv.key) setSelectedConv(null);
-            message.success('Conversation deleted');
-        } catch {
+            const success = await moveToRecycleBin('conversations', conv.key, conv, conv.isGroup ? 'conversation' : 'conversation', currentUser?.name, currentUser?.email);
+
+            if (success && !conv.isGroup) {
+                const otherUid = conv.participants?.find(uid => uid !== user?.uid);
+                if (otherUid) {
+                    const allCustomers = await api.getCustomers();
+                    const custData = allCustomers.find(c => (c.uid || c.id) === otherUid);
+                    if (custData) {
+                        await api.addToRecycleBin({ collection: 'customers', id: otherUid, data: custData, type: 'customer', deletedBy: currentUser?.name, deletedByEmail: currentUser?.email });
+                    } else {
+                        const allUsers = await api.getUsers();
+                        const userData = allUsers.find(u => (u.uid || u.id) === otherUid);
+                        if (userData && userData.role !== 'Admin' && userData.role !== 'Super Admin' && userData.role !== 'Manager') {
+                            await api.addToRecycleBin({ collection: 'users', id: otherUid, data: userData, type: 'user', deletedBy: currentUser?.name, deletedByEmail: currentUser?.email });
+                        }
+                    }
+                }
+            }
+
+            if (success) {
+                if (selectedConv?.key === conv.key) setSelectedConv(null);
+                message.success(conv.isGroup ? 'Group moved to recycle bin' : 'Conversation and customer moved to recycle bin');
+            } else {
+                message.error('Failed to move to recycle bin');
+            }
+        } catch (err) {
+            console.error(err);
             message.error('Failed to delete');
         }
     };
@@ -615,7 +701,7 @@ const ChatPage = () => {
         if (!isAdmin) return;
         try {
             const isBlocked = conv.blocked === user?.uid;
-            await updateDoc(doc(firestore, 'conversations', conv.key), {
+            await api.updateConversation(conv.key, {
                 blocked: isBlocked ? null : user?.uid,
                 blockedAt: isBlocked ? null : new Date().toISOString(),
             });
@@ -628,24 +714,76 @@ const ChatPage = () => {
         }
     };
 
+    const getOtherParticipant = (conv) => {
+        if (!conv) return null;
+        const otherUid = conv.participants?.find(uid => uid !== user?.uid);
+        if (conv.participantData && otherUid) {
+            const data = conv.participantData[otherUid] || conv.participantData;
+            if (data?.name) {
+                const live = otherUserData?.uid === otherUid ? otherUserData : null;
+                return {
+                    name: data.name,
+                    role: data.role || '',
+                    avatarUrl: live?.avatarUrl || data.avatarUrl || null,
+                };
+            }
+        }
+        if (Array.isArray(conv.participantData)) {
+            const found = conv.participantData.find(p => p.uid === otherUid);
+            if (found) {
+                const live = otherUserData?.uid === otherUid ? otherUserData : null;
+                return {
+                    name: found.name,
+                    role: found.role || '',
+                    avatarUrl: live?.avatarUrl || found.avatarUrl || null,
+                };
+            }
+        }
+        if (otherUserData?.uid === otherUid && otherUserData?.name) {
+            return { name: otherUserData.name, role: otherUserData.role || '', avatarUrl: otherUserData.avatarUrl || null };
+        }
+        if (conv.messages?.length > 0) {
+            const otherMsg = conv.messages.find(m => m.sender !== user?.uid);
+            if (otherMsg?.senderName) {
+                return { name: otherMsg.senderName, role: otherMsg.senderRole || '', avatarUrl: otherMsg.senderAvatar || null };
+            }
+        }
+        return null;
+    };
+
     const getInitials = (name) => {
         if (!name) return '?';
         return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
     };
 
-    const filteredConversations = conversations.filter(conv => {
-        if (!searchTerm) return true;
-        if (conv.isGroup) {
-            return conv.groupName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const filteredConversations = (() => {
+        const filtered = conversations.filter(conv => {
+            if (!searchTerm) return true;
+            if (conv.isGroup) {
+                return conv.groupName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                       conv.lastMessage?.toLowerCase().includes(searchTerm.toLowerCase());
+            }
+            const other = getOtherParticipant(conv);
+            return other?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                    conv.lastMessage?.toLowerCase().includes(searchTerm.toLowerCase());
-        }
-        const other = getOtherParticipant(conv);
-        return other?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-               conv.lastMessage?.toLowerCase().includes(searchTerm.toLowerCase());
-    });
+        });
+        const seen = new Set();
+        return filtered.filter(conv => {
+            if (conv.isGroup) return true;
+            const other = getOtherParticipant(conv);
+            const key = other?.name?.toLowerCase() || '';
+            if (!key) return true;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    })();
 
     const screens = Grid.useBreakpoint();
     const isMobile = screens.xs || !screens.md;
+
+    const isGroupBlocked = selectedConv?.isGroup && (selectedConv.blockedMembers || []).includes(user?.uid);
+    const isChatBlocked = selectedConv?.isGroup ? isGroupBlocked : (selectedConv?.blocked && !isAdmin);
 
     if (loading) return <ScreenLoader />;
 
@@ -696,7 +834,7 @@ const ChatPage = () => {
                                             <TeamOutlined style={{ fontSize: 20, color: '#fff' }} />
                                         </div>
                                     ) : (
-                                        <Badge size="default" count={0} style={{ boxShadow: 'none' }}>
+                                        <Badge size="medium" count={0} style={{ boxShadow: 'none' }}>
                                             <Avatar size={44} src={other?.avatarUrl} style={{ background: isActive ? '#1677ff' : '#d9d9d9', flexShrink: 0, fontWeight: 600 }}>
                                                 {getInitials(other?.name)}
                                             </Avatar>
@@ -794,14 +932,24 @@ const ChatPage = () => {
                     )}
                     {isAdmin && selectedConv.isGroup && (
                         <Dropdown menu={{ items: [
-                            { key: 'delete', icon: <DeleteOutlined />, label: 'Delete group', danger: true, onClick: () => handleDeleteConversation(selectedConv) },
+                            { key: 'add', icon: <PlusOutlined />, label: 'Add Member', onClick: () => setGroupMembersModal(true) },
+                            { key: 'members', icon: <TeamOutlined />, label: 'Manage Members', onClick: () => setGroupMembersModal(true) },
+                            { key: 'leave', icon: <StopOutlined />, label: 'Leave Group', danger: true, onClick: leaveGroup },
+                            { key: 'delete', icon: <DeleteOutlined />, label: 'Delete Group', danger: true, onClick: () => handleDeleteConversation(selectedConv) },
+                        ] }} trigger={['click']}>
+                            <Button type="text" icon={<EllipsisOutlined />} style={{ fontSize: 18 }} />
+                        </Dropdown>
+                    )}
+                    {!isAdmin && selectedConv.isGroup && (
+                        <Dropdown menu={{ items: [
+                            { key: 'leave', icon: <StopOutlined />, label: 'Leave Group', danger: true, onClick: leaveGroup },
                         ] }} trigger={['click']}>
                             <Button type="text" icon={<EllipsisOutlined />} style={{ fontSize: 18 }} />
                         </Dropdown>
                     )}
                 </div>
 
-                <div style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#f7f8fa' }}>
+                <div ref={chatContainerRef} style={{ flex: 1, overflowY: 'auto', padding: 20, background: '#f7f8fa' }}>
                     {(!selectedConv.messages || selectedConv.messages.length === 0) && (
                         <div style={{ textAlign: 'center', color: '#bbb', marginTop: 60 }}>
                             <MessageOutlined style={{ fontSize: 36 }} />
@@ -863,11 +1011,11 @@ const ChatPage = () => {
                     <div ref={chatEndRef} />
                 </div>
 
-                <div style={{ padding: '10px 20px', borderTop: '1px solid #f0f0f0', background: (selectedConv?.blocked && !selectedConv.isGroup && !isAdmin) ? '#fff5f5' : '#fff' }}>
-                    {selectedConv?.blocked && !selectedConv.isGroup && !isAdmin && (
+                <div style={{ padding: '10px 20px', borderTop: '1px solid #f0f0f0', background: isChatBlocked ? '#fff5f5' : '#fff' }}>
+                    {isChatBlocked && (
                         <div style={{ textAlign: 'center', marginBottom: 10, padding: '8px 12px', background: '#fff1f0', borderRadius: 8, border: '1px solid #ffa39e' }}>
                             <StopOutlined style={{ color: '#ff4d4f', marginRight: 6 }} />
-                            <Text style={{ color: '#ff4d4f', fontSize: 13 }}>You are blocked by admin. You cannot send messages.</Text>
+                            <Text style={{ color: '#ff4d4f', fontSize: 13 }}>{selectedConv.isGroup ? 'You are blocked in this group. You cannot send messages.' : 'You are blocked by admin. You cannot send messages.'}</Text>
                         </div>
                     )}
                     {audioUrl && (
@@ -888,14 +1036,14 @@ const ChatPage = () => {
                                 { key: 'image', icon: <PictureOutlined />, label: 'Image', onClick: () => fileInputRef.current?.click() },
                                 { key: 'video', icon: <VideoCameraOutlined />, label: 'Video', onClick: () => videoInputRef.current?.click() },
                             ] }} trigger={['click']}>
-                                <Button type="text" icon={<PaperClipOutlined />} disabled={selectedConv?.blocked && !selectedConv.isGroup && !isAdmin} style={{ fontSize: 18 }} />
+                                <Button type="text" icon={<PaperClipOutlined />} disabled={isChatBlocked} style={{ fontSize: 18 }} />
                             </Dropdown>
                             <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={(e) => handleFileUpload(e, 'image')} />
                             <input ref={videoInputRef} type="file" accept="video/*" hidden onChange={(e) => handleFileUpload(e, 'video')} />
                         </Col>
                         <Col>
                             <Button type="text" icon={isRecording ? <PauseCircleOutlined style={{ color: '#ff4d4f' }} /> : <AudioOutlined />}
-                                disabled={selectedConv?.blocked && !selectedConv.isGroup && !isAdmin}
+                                disabled={isChatBlocked}
                                 onClick={isRecording ? stopRecording : startRecording}
                                 style={{ fontSize: 18, color: isRecording ? '#ff4d4f' : undefined }} />
                         </Col>
@@ -904,9 +1052,9 @@ const ChatPage = () => {
                                 value={chatInput}
                                 onChange={(e) => setChatInput(e.target.value)}
                                 onPressEnter={sendMessage}
-                                placeholder={selectedConv?.blocked && !selectedConv.isGroup && !isAdmin ? "Blocked" : isRecording ? "Recording..." : selectedConv.isGroup ? "Message group..." : "Type a message..."}
+                                placeholder={isChatBlocked ? "You are blocked" : isRecording ? "Recording..." : selectedConv.isGroup ? "Message group..." : "Type a message..."}
                                 size="large"
-                                disabled={(selectedConv?.blocked && !selectedConv.isGroup && !isAdmin) || isRecording || uploading}
+                                disabled={isChatBlocked || isRecording || uploading}
                                 variant="filled"
                                 style={{ borderRadius: 24, background: '#f5f5f5' }}
                             />
@@ -919,7 +1067,7 @@ const ChatPage = () => {
                                     icon={<SendOutlined />}
                                     onClick={sendMessage}
                                     size="large"
-                                    disabled={(!chatInput.trim() && !audioBlob) || uploading || (selectedConv?.blocked && !selectedConv.isGroup && !isAdmin)}
+                                    disabled={(!chatInput.trim() && !audioBlob) || uploading || isChatBlocked}
                                     style={{ width: 44, height: 44 }}
                                 />
                             )}
@@ -1162,6 +1310,127 @@ const ChatPage = () => {
                             </div>
                         ))
                     )}
+                </div>
+            </Modal>
+
+            <Modal
+                title={<span style={{ fontSize: 16 }}><TeamOutlined style={{ marginRight: 8 }} />Manage Group Members</span>}
+                open={groupMembersModal}
+                onCancel={() => { setGroupMembersModal(false); setGroupSearch(''); }}
+                footer={null}
+                width={screens.xs ? '95%' : 520}
+                styles={{ body: { padding: 0 } }}
+            >
+                {isAdmin && (
+                    <div style={{ padding: 16, borderBottom: '1px solid #f0f0f0' }}>
+                        <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>Add new members</Text>
+                        <Input
+                            prefix={<SearchOutlined style={{ color: '#bbb' }} />}
+                            placeholder="Search customers..."
+                            value={groupSearch}
+                            onChange={(e) => setGroupSearch(e.target.value)}
+                            allowClear
+                            variant="filled"
+                            style={{ borderRadius: 8 }}
+                        />
+                        <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 8 }}>
+                            {(() => {
+                                const chatCustomerUids = new Set();
+                                conversations.forEach(conv => {
+                                    if (!conv.isGroup) {
+                                        (conv.participants || []).forEach(uid => {
+                                            if (uid !== user?.uid) chatCustomerUids.add(uid);
+                                        });
+                                    }
+                                });
+                                const chatCustomers = customers.filter(c => {
+                                    return chatCustomerUids.has(c.uid) && !selectedConv?.participants?.includes(c.uid);
+                                });
+                                const filtered = chatCustomers.filter(c => {
+                                    if (!groupSearch) return true;
+                                    return c.name?.toLowerCase().includes(groupSearch.toLowerCase()) || c.email?.toLowerCase().includes(groupSearch.toLowerCase());
+                                });
+                                if (filtered.length === 0) {
+                                    return (
+                                        <div style={{ textAlign: 'center', padding: '16px 0', color: '#bbb', fontSize: 12 }}>
+                                            {chatCustomers.length === 0 ? 'All customers are already in this group' : 'No customers found'}
+                                        </div>
+                                    );
+                                }
+                                return filtered.map(c => (
+                                    <div
+                                        key={c.uid}
+                                        onClick={async () => { await addMembersToGroup([c]); setGroupSearch(''); }}
+                                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', cursor: 'pointer', borderRadius: 8, transition: 'background 0.2s' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.background = '#f0f5ff'}
+                                        onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                    >
+                                        <Avatar size={32} src={c.avatarUrl} style={{ background: '#52c41a', flexShrink: 0 }}>{getInitials(c.name)}</Avatar>
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <Text strong style={{ fontSize: 13 }} ellipsis>{c.name}</Text>
+                                            <div><Text type="secondary" style={{ fontSize: 11 }}>{c.email}</Text></div>
+                                        </div>
+                                        <PlusOutlined style={{ color: '#1677ff' }} />
+                                    </div>
+                                ));
+                            })()}
+                        </div>
+                    </div>
+                )}
+                <div style={{ maxHeight: 400, overflowY: 'auto' }}>
+                    <div style={{ padding: '12px 16px', borderBottom: '1px solid #f0f0f0', background: '#fafafa' }}>
+                        <Text strong style={{ fontSize: 13 }}>Members ({selectedConv?.participants?.length || 0})</Text>
+                    </div>
+                    {(selectedConv?.participants || []).map(uid => {
+                        const data = selectedConv.participantData?.[uid] || {};
+                        const isSelf = uid === user?.uid;
+                        const isBlockedMember = (selectedConv.blockedMembers || []).includes(uid);
+                        const isGroupAdmin = uid === selectedConv.groupAdmin;
+                        return (
+                            <div
+                                key={uid}
+                                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid #f5f5f5' }}
+                            >
+                                <div style={{ position: 'relative' }}>
+                                    <Avatar size={40} src={data.avatarUrl} style={{ background: isGroupAdmin ? '#722ed1' : '#d9d9d9', flexShrink: 0, fontWeight: 600 }}>
+                                        {getInitials(data.name)}
+                                    </Avatar>
+                                    {isBlockedMember && (
+                                        <div style={{ position: 'absolute', bottom: -2, right: -2, width: 16, height: 16, borderRadius: '50%', background: '#ff4d4f', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>
+                                            <StopOutlined style={{ fontSize: 8, color: '#fff' }} />
+                                        </div>
+                                    )}
+                                </div>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <Text strong style={{ fontSize: 13 }} ellipsis>{data.name || 'Unknown'}</Text>
+                                        {isSelf && <Tag color="blue" style={{ fontSize: 10, padding: '0 4px', borderRadius: 4, margin: 0 }}>You</Tag>}
+                                        {isGroupAdmin && <Tag color="purple" style={{ fontSize: 10, padding: '0 4px', borderRadius: 4, margin: 0 }}>Admin</Tag>}
+                                        {isBlockedMember && <Tag color="red" style={{ fontSize: 10, padding: '0 4px', borderRadius: 4, margin: 0 }}>Blocked</Tag>}
+                                    </div>
+                                    <Text type="secondary" style={{ fontSize: 11 }}>{data.role || ''}</Text>
+                                </div>
+                                {isAdmin && !isSelf && !isGroupAdmin && (
+                                    <div style={{ display: 'flex', gap: 4 }}>
+                                        <Button
+                                            type="text"
+                                            size="small"
+                                            icon={isBlockedMember ? <CheckOutlined /> : <StopOutlined />}
+                                            style={{ color: isBlockedMember ? '#52c41a' : '#ff4d4f' }}
+                                            onClick={() => toggleBlockGroupMember(uid)}
+                                        />
+                                        <Button
+                                            type="text"
+                                            size="small"
+                                            danger
+                                            icon={<DeleteOutlined />}
+                                            onClick={() => removeGroupMember(uid)}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             </Modal>
 

@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Button, Input, Layout, Card, Form, Select, Row, Col, message, Upload, Tooltip, Grid, Spin } from 'antd';
 import { SaveOutlined, UploadOutlined, LoadingOutlined, CloseCircleOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
-import { addDoc, collection, doc, getDoc, updateDoc } from 'firebase/firestore';
-import { firestore } from '@/config/firebase';
-import { supabase, supabaseUrl } from '@/config/supabase';
+import api from '@/config/api';
+
 import { useNavigate, useParams } from 'react-router-dom';
 
 const { Content } = Layout;
@@ -14,6 +13,7 @@ const AddMachine = () => {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEdit);
   const [imageUrls, setImageUrls] = useState([]);
+  const [imagePublicIds, setImagePublicIds] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [form] = Form.useForm();
   const navigate = useNavigate();
@@ -24,9 +24,8 @@ const AddMachine = () => {
     if (!machineId) return;
     const fetchMachine = async () => {
       try {
-        const snap = await getDoc(doc(firestore, 'machines', machineId));
-        if (snap.exists()) {
-          const data = snap.data();
+        const data = await api.getMachine(machineId);
+        if (data) {
           form.setFieldsValue(data);
           setImageUrls(data.imageUrls || []);
         } else {
@@ -49,18 +48,11 @@ const AddMachine = () => {
     }
 
     setUploading(true);
-    const fileExt = file.name.split('.').pop();
-    const fileName = `machines/${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
 
     try {
-      const { error } = await supabase.storage
-        .from('Profile Images')
-        .upload(fileName, file, { upsert: true, contentType: file.type });
-
-      if (error) throw error;
-
-      const publicUrl = `${supabaseUrl}/storage/v1/object/public/Profile%20Images/${fileName}`;
-      setImageUrls(prev => [...prev, publicUrl]);
+      const result = await api.uploadFile(file, 'machines');
+      setImageUrls(prev => [...prev, result.url]);
+      setImagePublicIds(prev => [...prev, result.public_id]);
     } catch (error) {
       message.error('Upload failed: ' + error.message);
     } finally {
@@ -70,13 +62,12 @@ const AddMachine = () => {
   };
 
   const removeImage = async (index) => {
-    const url = imageUrls[index];
-    const path = url.split('/object/public/Profile%20Images/')[1] || url.split('/object/public/Profile Images/')[1];
-    if (path) {
-      const { error } = await supabase.storage.from('Profile Images').remove([path]);
-      if (error) console.warn('Failed to remove image from storage:', error);
+    const publicId = imagePublicIds[index];
+    if (publicId) {
+      try { await api.deleteFile(publicId); } catch (e) { console.warn('Failed to remove image from storage:', e); }
     }
     setImageUrls(prev => prev.filter((_, i) => i !== index));
+    setImagePublicIds(prev => prev.filter((_, i) => i !== index));
   };
 
   const moveImage = (index, direction) => {
@@ -98,16 +89,16 @@ const AddMachine = () => {
     }
     try {
       setLoading(true);
-      const cleanValues = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+      const cleanValues = Object.fromEntries(Object.entries(values).filter(([_, v]) => v !== undefined));
       if (isEdit) {
-        await updateDoc(doc(firestore, 'machines', machineId), {
+        await api.updateMachine(machineId, {
           ...cleanValues,
           imageUrls,
           updatedAt: new Date().toISOString(),
         });
         message.success('Machine updated successfully');
       } else {
-        await addDoc(collection(firestore, 'machines'), {
+        await api.createMachine({
           ...cleanValues,
           imageUrls,
           createdAt: new Date().toISOString(),
