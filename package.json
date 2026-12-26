@@ -8,12 +8,12 @@
   },
   "scripts": {
     "dev": "vite --host",
-    "dev:server": "npm run dev --prefix server",
+    "dev:server": "npm run dev --prefix api",
     "dev:all": "concurrently \"npm run dev\" \"npm run dev:server\"",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start:server": "npm start --prefix server"
+    "start:server": "npm start --prefix api"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

@@ -1,6 +1,6 @@
 @echo off
 title Liaqat Engineering API
-cd /d "%~dp0server"
+cd /d "%~dp0api"
 echo Starting API on http://localhost:5000 ...
 node index.js
 echo.
