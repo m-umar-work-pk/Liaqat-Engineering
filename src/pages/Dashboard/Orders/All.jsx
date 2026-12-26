@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Typography, Row, Col, Table, Tag, Space, Button, Input, Select, Popconfirm, message, Modal, Form, InputNumber, DatePicker, Avatar, Grid, Dropdown, Spin, Card, Divider } from 'antd';
-import { EditOutlined, DeleteOutlined, PlusOutlined, SearchOutlined, SendOutlined, MessageOutlined, CheckOutlined, CheckCircleOutlined, UserOutlined, PaperClipOutlined, PictureOutlined, VideoCameraOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, CloseCircleOutlined, DollarOutlined } from '@ant-design/icons';
+import { EditOutlined, DeleteOutlined, PlusOutlined, SearchOutlined, SendOutlined, MessageOutlined, CheckOutlined, CheckCircleOutlined, UserOutlined, PaperClipOutlined, PictureOutlined, VideoCameraOutlined, AudioOutlined, PlayCircleOutlined, PauseCircleOutlined, CloseCircleOutlined, DollarOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import api from '@/config/api';
 import { useAuth } from '@/context/Auth';
 import ScreenLoader from '@/components/ScreenLoader';
+import BillView from './BillView';
 
 const { Title, Text } = Typography;
 
@@ -107,6 +108,7 @@ const AllOrders = () => {
     const audioChunksRef = useRef([]);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editingOrder, setEditingOrder] = useState(null);
+    const [billOrder, setBillOrder] = useState(null);
     const [editForm] = Form.useForm();
 
     const isAdmin = currentUser?.role === 'Admin';
@@ -327,6 +329,7 @@ const AllOrders = () => {
             render: (_, record) => (
                 <Space size={4} wrap>
                     <Button type="text" size="small" icon={<MessageOutlined style={{ color: '#faad14' }} />} onClick={() => setSelectedOrder(record)} />
+                    <Button type="text" size="small" icon={<FileTextOutlined style={{ color: '#722ed1' }} />} onClick={() => setBillOrder(record)} title="View bill" />
 
                     {isCustomer && record.orderStatus === 'Placed' && record.createdByUid === currentUser?.uid && (
                         <>
@@ -398,6 +401,7 @@ const AllOrders = () => {
                             <div style={{ marginTop: 8 }}><StatusTimeline order={order} /></div>
                             {isAdmin && <div style={{ marginTop: 4 }}><Tag color={order.paymentStatus === 'Paid' ? 'green' : 'orange'} style={{ fontSize: 10 }}>Payment: {order.paymentStatus || 'Unpaid'}</Tag></div>}
                             <Space size={4} wrap style={{ marginTop: 8 }}>
+                                <Button size="small" icon={<FileTextOutlined />} onClick={() => setBillOrder(order)}>Bill</Button>
                                 {isCustomer && order.orderStatus === 'Placed' && order.createdByUid === currentUser?.uid && (
                                     <>
                                         <Button size="small" type="primary" onClick={() => updateStatus(order.key, 'Confirmed')}>Confirm</Button>
@@ -509,6 +513,8 @@ const AllOrders = () => {
                     </Form>
                 </Modal>
             )}
+
+            <BillView order={billOrder} open={!!billOrder} onClose={() => setBillOrder(null)} />
 
             <style>{`@keyframes waveBar { 0% { height: 4px; opacity: 0.4; } 100% { height: 28px; opacity: 1; } }`}</style>
         </div>
