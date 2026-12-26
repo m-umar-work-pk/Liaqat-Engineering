@@ -20,7 +20,8 @@ export default defineConfig([
   },
   {
     // The Express API runs in Node, not the browser — `process`, `Buffer`, etc.
-    files: ['server/**/*.js'],
+    // `server/` is the local dev copy, `api/` is the deployed Vercel function repo.
+    files: ['server/**/*.js', 'api/**/*.js', 'api/**/*.mjs'],
     languageOptions: {
       globals: globals.node,
     },
